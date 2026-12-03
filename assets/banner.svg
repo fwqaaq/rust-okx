@@ -1,0 +1,37 @@
+<svg width="1200" height="340" viewBox="0 0 1200 340" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">rust-okx banner</title>
+  <desc id="desc">Typed async Rust SDK for the OKX V5 API. 403 REST endpoints across 18 modules, plus a typed WebSocket client.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="340" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#090B0E"/>
+      <stop offset="1" stop-color="#0E141B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="340" fill="url(#bg)"/>
+  <g stroke="#161E28" stroke-width="1">
+    <path d="M0 85H1200M0 170H1200M0 255H1200"/>
+    <path d="M300 0V340M600 0V340M900 0V340"/>
+  </g>
+  <rect x="0" y="336" width="1200" height="4" fill="#00D084"/>
+
+  <!-- OKX API mark, same artwork as assets/okx-api.svg -->
+  <g transform="translate(72 88)">
+    <rect width="132" height="132" rx="28" fill="#090B0E" stroke="#2B333C" stroke-width="2"/>
+    <rect x="20" y="25" width="26" height="34" rx="8" stroke="#FFFFFF" stroke-width="8"/>
+    <path d="M57 24V60" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+    <path d="M78 26L60 42L78 60" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M88 27L111 59" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+    <path d="M111 27L88 59" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+    <rect x="18" y="77" width="96" height="30" rx="11" fill="#11161C" stroke="#2B333C" stroke-width="2"/>
+    <path d="M30 92H24" stroke="#00D084" stroke-width="3" stroke-linecap="round"/>
+    <path d="M27 88L23 92L27 96" stroke="#00D084" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="39" y="98" fill="#FFFFFF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18" font-weight="800" letter-spacing="0.4">API</text>
+    <text x="77" y="98" fill="#00D084" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="800">v5</text>
+    <circle cx="104" cy="92" r="4" fill="#00D084"/>
+  </g>
+
+  <text x="248" y="168" fill="#FFFFFF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="76" font-weight="800" letter-spacing="1">rust-okx</text>
+  <text x="252" y="222" fill="#9AA7B4" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="28">Typed async Rust SDK for the OKX V5 API</text>
+  <text x="252" y="272" fill="#00D084" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="22" font-weight="700">v0.7.0</text>
+  <text x="352" y="272" fill="#8B98A5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="22">403 REST endpoints · 18 modules · typed WebSocket</text>
+</svg>

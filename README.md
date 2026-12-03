@@ -1,32 +1,52 @@
-<p align="center">
-  <img src="assets/okx-api.svg" alt="rust-okx OKX API icon" width="132" height="132">
+<div align="center">
+
+<p>
+  <img src="assets/banner.svg" alt="rust-okx Banner" width="100%" />
 </p>
 
-<h1 align="center">rust-okx</h1>
+# rust-okx
 
-<p align="center">
-  Typed async Rust SDK for the <a href="https://www.okx.com/docs-v5/en/">OKX V5 API</a>.
+**Typed async Rust SDK for the [OKX V5 API](https://www.okx.com/docs-v5/en/).**
+
+<p>
+  <a href="https://crates.io/crates/rust-okx"><img src="https://img.shields.io/crates/v/rust-okx?style=flat-square&logo=rust&logoColor=white" alt="crates.io" /></a>
+  <a href="https://docs.rs/rust-okx"><img src="https://img.shields.io/docsrs/rust-okx?style=flat-square&logo=docsdotrs&logoColor=white" alt="docs.rs" /></a>
+  <img src="https://img.shields.io/badge/rust-2024%20(MSRV%201.85%2B)-orange?style=flat-square&logo=rust&logoColor=white" alt="Rust 2024 Edition, MSRV 1.85+" />
+  <img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-lightgrey?style=flat-square" alt="License MIT or Apache-2.0" />
+  <img src="https://img.shields.io/badge/http-reqwest%20(default)-green?style=flat-square" alt="Default HTTP transport reqwest" />
+  <img src="https://img.shields.io/badge/ws-tokio--tungstenite%20(optional)-008080?style=flat-square" alt="Optional WebSocket transport tokio-tungstenite" />
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/version-0.7.0-blue" alt="Version 0.7.0">
-  <img src="https://img.shields.io/badge/rust-2024%20(MSRV%201.85%2B)-orange" alt="Rust 2024 Edition, MSRV 1.85+">
-  <img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-lightgrey" alt="License MIT or Apache-2.0">
-  <img src="https://img.shields.io/badge/http-reqwest%20(default)-green" alt="Default HTTP transport reqwest">
-  <img src="https://img.shields.io/badge/ws-tokio--tungstenite%20(optional)-teal" alt="Optional WebSocket transport tokio-tungstenite">
+<p>
+  <a href="#highlights">✨ Highlights</a> ·
+  <a href="#installation">📦 Installation</a> ·
+  <a href="#quick-start">🚀 Quick Start</a> ·
+  <a href="#api-coverage">📡 API Coverage</a> ·
+  <a href="#migration-notes">🔄 Migration Notes</a> ·
+  <a href="#examples--testing">🧪 Examples &amp; Testing</a> ·
+  <a href="#contributing--license">🤝 Contributing</a>
 </p>
 
-> **Status (`0.7.0`):** `rust-okx` implements **403 REST endpoints** across 18 API modules alongside an optional typed WebSocket client (`public`, `private`, and `business` streams). Public REST and WebSocket coverage is actively expanding; API details may still evolve prior to `1.0`.
+</div>
 
-## Highlights
+---
 
-- **Three-layer SDK architecture:** Typed request/response models (`src/api/`), HMAC-SHA256 request signing (`Credentials`), and a pluggable `Transport` trait backed by `ReqwestTransport` by default.
-- **Full-breadth OKX V5 coverage:** Market data, public reference data, trading, account, funding, convert, finance, sub-accounts, copy trading, trading bots, trading data, RFQ, spread trading, affiliate, GLP/GLP-C, fiat, status, and support announcements.
-- **Typed WebSocket streaming:** Optional `websocket` feature (`OkxWs`, `WsChannelGroup`, `WsEvent`, typed `Push` parsers) including `books-rpi` (`RpiOrderBook`) and `bbo-rpi-tbt`.
-- **Regional routing & demo trading:** First-class support for `OkxRegion::Global`, `OkxRegion::Us`, `OkxRegion::Eea`, custom base URLs, and OKX simulated trading (`x-simulated-trading`).
-- **Lossless numbers & explicit errors:** Decimal/numeric string values preserved via `NumberString` (with optional `rust-decimal` conversion) and typed `RestError` / `WsError` matching.
+> [!TIP]
+> **Status (`0.7.0`):** `rust-okx` implements **403 REST endpoints** across **18 API modules** alongside an optional typed WebSocket client (`public`, `private`, and `business` streams). Public REST and WebSocket coverage is actively expanding; API details may still evolve prior to `1.0`.
 
-## Installation
+<a id="highlights"></a>
+
+## ✨ Highlights
+
+- **🏗️ Three-layer SDK architecture:** Typed request/response models (`src/api/`), HMAC-SHA256 request signing (`Credentials`), and a pluggable `Transport` trait backed by `ReqwestTransport` by default.
+- **🌐 Full-breadth OKX V5 coverage:** Market data, public reference data, trading, account, funding, convert, finance, sub-accounts, copy trading, trading bots, trading data, RFQ, spread trading, affiliate, GLP/GLP-C, fiat, status, and support announcements.
+- **📡 Typed WebSocket streaming:** Optional `websocket` feature (`OkxWs`, `WsChannelGroup`, `WsEvent`, typed `Push` parsers) including `books-rpi` (`RpiOrderBook`) and `bbo-rpi-tbt`.
+- **🗺️ Regional routing & demo trading:** First-class support for `OkxRegion::Global`, `OkxRegion::Us`, `OkxRegion::Eea`, custom base URLs, and OKX simulated trading (`x-simulated-trading`).
+- **🔢 Lossless numbers & explicit errors:** Decimal/numeric string values preserved via `NumberString` (with optional `rust-decimal` conversion) and typed `RestError` / `WsError` matching.
+
+<a id="installation"></a>
+
+## 📦 Installation
 
 Add `rust-okx` to your `Cargo.toml` (MSRV: Rust `1.85`, edition `2024`):
 
@@ -52,7 +72,9 @@ rust-okx = { version = "0.7.0", features = ["websocket"] }
 | `rust-decimal` | No | Lossless `NumberString` conversion to `rust_decimal::Decimal` |
 | `cli` | No | Builds the `okx-cli` terminal client (`src/bin/okx_cli/`) |
 
-## Quick Start
+<a id="quick-start"></a>
+
+## 🚀 Quick Start
 
 ### Public REST
 
@@ -101,6 +123,9 @@ let client = OkxClient::builder()
     .build();
 ```
 
+> [!TIP]
+> Verify every flow against OKX demo trading (`.demo_trading(true)`) before using live credentials.
+
 ### Regional API Domains
 
 The default host is the global OKX domain (`https://www.okx.com`). Regional accounts can select a matching `OkxRegion` or override the base URL:
@@ -138,9 +163,12 @@ async fn main() -> Result<(), rust_okx::Error> {
 }
 ```
 
-> **Note:** Enable `rust_okx::ws::channels::market::books_rpi` (`RpiOrderBook` / `RpiOrderBookUpdate`) and `bbo_rpi_tbt` for OKX Retail Price Improvement (RPI) order books.
+> [!NOTE]
+> Enable `rust_okx::ws::channels::market::books_rpi` (`RpiOrderBook` / `RpiOrderBookUpdate`) and `bbo_rpi_tbt` for OKX Retail Price Improvement (RPI) order books.
 
-## API Coverage (`0.7.0`)
+<a id="api-coverage"></a>
+
+## 📡 API Coverage (`0.7.0`)
 
 All 18 API modules are exposed via accessor methods on `OkxClient`. See [`TODO.md`](TODO.md) for the complete 403-endpoint inventory and live-test checklist.
 
@@ -177,6 +205,18 @@ All 18 API modules are exposed via accessor methods on `OkxClient`. See [`TODO.m
 
 ### New in `0.7.0` (+20 REST Endpoints, +2 WS Channels)
 
+| Area | Added | Highlights |
+| :--- | :---: | :--- |
+| Account | +3 REST | `activate-feature`, `auto-earn-info`, `liquidity-booster-budget` |
+| Funding / Travel Rule | +2 REST | `travel-rule/get-locked`, `travel-rule/unlock` |
+| Market & Public Data | +3 REST | `books-rpi`, `delta-hedge-currencies`, `corporate-actions` |
+| Copy Trading | +1 REST | `create-sgl-link` (Signal Clone) |
+| GLP & GLP-C | +11 REST | GLP v2 (`overview`, `details`, `history/performance`) + GLP-C Beta |
+| WebSocket RPI | +2 channels | `books-rpi`, `bbo-rpi-tbt` |
+
+<details>
+<summary>Expand for the full endpoint list</summary>
+
 - **Account (+3):**
   - `POST /api/v5/account/activate-feature` (`Account::activate_feature`) — activates Crypto-USDC spot trading on demand when order placement returns `54109`
   - `GET /api/v5/account/auto-earn-info` (`Account::get_auto_earn_info`)
@@ -196,7 +236,14 @@ All 18 API modules are exposed via accessor methods on `OkxClient`. See [`TODO.m
   - GLP-C (Beta): `GET /api/v5/users/glp-c/instruments`, `POST /api/v5/users/glp-c/enroll-instruments`, `GET /api/v5/users/glp-c/enroll/stats`, `GET /api/v5/users/glp-c/quote-assessment/minute`, `GET /api/v5/users/glp-c/quote-assessment/hour/instrument`, `GET /api/v5/users/glp-c/quote-assessment/hour/summary`
 - **WebSocket RPI (+2):** `books-rpi` and `bbo-rpi-tbt` in `rust_okx::ws::channels::market`.
 
-## Migration Notes (`0.6.5` -> `0.7.0`)
+</details>
+
+<a id="migration-notes"></a>
+
+## 🔄 Migration Notes (`0.6.5` -> `0.7.0`)
+
+> [!IMPORTANT]
+> **Breaking changes in `0.7.0`:** the WebSocket default port moved from `:8443` to `443`, and ELP was replaced by RPI (`OrderType::Elp` → `OrderType::Rpi`, `books-elp` → `books-rpi`). Crypto-USD spot instruments migrated to Crypto-USDC. See the details below.
 
 - **WebSocket port `:8443` retired:** Default WebSocket URLs now connect on port `443` (`wss://{host}/ws/v5/{group}` for production and `wss://wspap.okx.com/ws/v5/{group}` for demo).
 - **ELP -> RPI migration (`2026-11-05`):**
@@ -216,7 +263,9 @@ All 18 API modules are exposed via accessor methods on `OkxClient`. See [`TODO.m
 - **SBE binary WebSocket (`trade-sbe` / `private-sbe`):**
   - Deferred to a separate future milestone (XML schema codegen, binary frame codecs, HTTP Upgrade auth, and OKX's 500 connections / 5 min / IP rate limit). REST and JSON WebSocket clients are unaffected.
 
-## Examples & Testing
+<a id="examples--testing"></a>
+
+## 🧪 Examples & Testing
 
 ### Examples
 
@@ -252,10 +301,13 @@ cargo test --all-features
 cargo test --features websocket --test '*' -- --ignored
 ```
 
-## Contributing & License
+<a id="contributing--license"></a>
+
+## 🤝 Contributing & License
 
 - See [`CONTRIBUTING.md`](CONTRIBUTING.md) for endpoint PR conventions, `MockTransport` unit test guidelines, `cargo doc` expectations, and integration test rules.
 - See [`TODO.md`](TODO.md) for the endpoint backlog, `2026-06-17` audit baseline, and `tests/api_coverage.rs` alignment notes.
 - Licensed under the [MIT](LICENSE) license (`MIT OR Apache-2.0` in `Cargo.toml`).
 
+> [!CAUTION]
 > **Disclaimer:** This is an unofficial SDK and is not affiliated with OKX. Trading carries financial risk; verify your flows against OKX demo trading (`.demo_trading(true)`) before using live credentials.
