@@ -30,3 +30,4 @@ pub(super) const PUBLIC_CURRENT_SUBPOSITIONS: &str =
 pub(super) const PUBLIC_SUBPOSITIONS_HISTORY: &str =
     "/api/v5/copytrading/public-subpositions-history";
 pub(super) const PUBLIC_COPY_TRADERS: &str = "/api/v5/copytrading/public-copy-traders";
+pub(super) const CREATE_SIGNAL_LINK: &str = "/api/v5/copytrade/create-sgl-link";

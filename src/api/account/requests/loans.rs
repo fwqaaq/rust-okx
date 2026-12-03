@@ -117,3 +117,32 @@ impl<'a> SetAutoEarnRequest<'a> {
         }
     }
 }
+
+/// Query parameters for `GET /api/v5/account/auto-earn-info`.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoEarnInfoRequest<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ccy: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    earn_type: Option<Cow<'a, str>>,
+}
+
+impl<'a> AutoEarnInfoRequest<'a> {
+    /// Create an unfiltered auto-earn info query.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Filter by currency, e.g. `"BTC"`.
+    pub fn currency(mut self, ccy: impl Into<Cow<'a, str>>) -> Self {
+        self.ccy = Some(ccy.into());
+        self
+    }
+
+    /// Filter by auto earn type (`"0"` for auto lend/staking, `"1"` for USDG earn).
+    pub fn earn_type(mut self, earn_type: impl Into<Cow<'a, str>>) -> Self {
+        self.earn_type = Some(earn_type.into());
+        self
+    }
+}

@@ -34,3 +34,11 @@ fn funding_monthly_statement_todo() {
         "apply once for a selected month, then poll the generated statement without exhausting quota"
     );
 }
+
+#[test]
+#[ignore = "mutates compliance state on a locked deposit"]
+fn funding_travel_rule_unlock_todo() {
+    // API: POST /api/v5/asset/travel-rule/unlock
+    // STATUS: TODO — requires a Travel-Rule-locked deposit ID and valid originator KYC details.
+    todo!("supply a locked deposit ID and originator questionnaire in a test account");
+}

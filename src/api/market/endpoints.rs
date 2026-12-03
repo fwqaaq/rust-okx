@@ -2,6 +2,7 @@ pub(super) const TICKER: &str = "/api/v5/market/ticker";
 pub(super) const TICKERS: &str = "/api/v5/market/tickers";
 pub(super) const INDEX_TICKERS: &str = "/api/v5/market/index-tickers";
 pub(super) const BOOKS: &str = "/api/v5/market/books";
+pub(super) const BOOKS_RPI: &str = "/api/v5/market/books-rpi";
 pub(super) const BOOKS_FULL: &str = "/api/v5/market/books-full";
 pub(super) const BOOKS_SBE: &str = "/api/v5/market/books-sbe";
 pub(super) const CANDLES: &str = "/api/v5/market/candles";

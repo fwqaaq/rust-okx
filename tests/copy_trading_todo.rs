@@ -27,6 +27,7 @@ fn copy_trading_endpoints_todo() {
     // API: GET /api/v5/copytrading/public-current-subpositions
     // API: GET /api/v5/copytrading/public-subpositions-history
     // API: GET /api/v5/copytrading/public-copy-traders
+    // API: POST /api/v5/copytrade/create-sgl-link
     // STATUS: TODO — requires linked lead/copy accounts and deterministic position cleanup.
     todo!("exercise Copy Trading lifecycle endpoints with strict loss caps");
 }

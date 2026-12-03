@@ -78,6 +78,13 @@ pub struct InviteeDetail {
     /// Lifetime trading volume.
     #[serde(default)]
     pub total_vol: NumberString,
+    /// Trading volume within the selected `periodType` window, in USDT.
+    ///
+    /// Only returned when `periodType` is supplied in the request; omitted
+    /// otherwise (defaults to empty). Returns `"0"` if the user has not traded
+    /// in the window.
+    #[serde(default)]
+    pub vol_period: NumberString,
     /// Accumulated trading fee.
     #[serde(default)]
     pub acc_fee: NumberString,

@@ -4,7 +4,7 @@ use crate::test_util::MockTransport;
 
 use super::{
     CandlesRequest, CandlesticksRequest, FullOrderBookRequest, IndexRequest, IndexTickersRequest,
-    InstFamilyRequest, InstIdRequest, OrderBookRequest, SbeOrderBookRequest,
+    InstFamilyRequest, InstIdRequest, OrderBookRequest, RpiOrderBookRequest, SbeOrderBookRequest,
     SpreadCandlesticksRequest, SpreadIdRequest, TickersRequest, TradesRequest,
 };
 
@@ -110,6 +110,69 @@ async fn get_full_orderbook_parses_three_field_levels() {
 
     let req = mock.captured();
     assert_eq!(req.query(), Some("instId=BTC-USDT&sz=1"));
+    assert!(!req.is_signed());
+}
+
+#[tokio::test]
+async fn get_rpi_orderbook_parses_levels_and_passes_depth() {
+    let body = r#"{"code":"0","msg":"","data":[
+            {"asks":[["67855.2","0.5","0.5","1"],["67856.0","0.5","0.5","1"]],
+             "bids":[["67854.8","1.7","1.2","3"],["67853.0","1.5","1.5","2"]],
+             "ts":"1785310731002","seqId":332042172452}]}"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+
+    let request = RpiOrderBookRequest::new("BTC-USDT-SWAP").size(2);
+    let books = client.market().get_rpi_orderbook(&request).await.unwrap();
+    assert_eq!(books.len(), 1);
+    let book = &books[0];
+    assert_eq!(book.asks[0].price.as_str(), "67855.2");
+    assert_eq!(book.asks[0].total_qty.as_str(), "0.5");
+    assert_eq!(book.asks[0].non_rpi_qty.as_str(), "0.5");
+    assert_eq!(book.asks[0].count.as_str(), "1");
+    assert_eq!(book.bids[0].price.as_str(), "67854.8");
+    assert_eq!(book.bids[0].total_qty.as_str(), "1.7");
+    assert_eq!(book.bids[0].non_rpi_qty.as_str(), "1.2");
+    assert_eq!(book.bids[0].count.as_str(), "3");
+    assert_eq!(book.ts.as_str(), "1785310731002");
+    assert_eq!(book.seq_id, 332042172452);
+
+    let req = mock.captured();
+    assert_eq!(req.method, http::Method::GET);
+    assert!(
+        req.uri
+            .ends_with("/api/v5/market/books-rpi?instId=BTC-USDT-SWAP&sz=2")
+    );
+    assert_eq!(req.query(), Some("instId=BTC-USDT-SWAP&sz=2"));
+    assert!(!req.is_signed());
+}
+
+#[tokio::test]
+async fn get_rpi_orderbook_omits_default_size_and_parses_empty_asks() {
+    let body = r#"{"code":"0","msg":"","data":[
+            {"asks":[],"bids":[["67854.8","1.2","0","3"]],
+             "ts":"1785310731003","seqId":332042172453}]}"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+
+    let request = RpiOrderBookRequest::new("BTC-USDT-SWAP");
+    let books = client.market().get_rpi_orderbook(&request).await.unwrap();
+    let book = &books[0];
+    assert!(book.asks.is_empty());
+    assert_eq!(book.bids[0].price.as_str(), "67854.8");
+    assert_eq!(book.bids[0].total_qty.as_str(), "1.2");
+    assert_eq!(book.bids[0].non_rpi_qty.as_str(), "0");
+    assert_eq!(book.bids[0].count.as_str(), "3");
+    assert_eq!(book.ts.as_str(), "1785310731003");
+    assert_eq!(book.seq_id, 332042172453);
+
+    let req = mock.captured();
+    assert_eq!(req.method, http::Method::GET);
+    assert!(
+        req.uri
+            .ends_with("/api/v5/market/books-rpi?instId=BTC-USDT-SWAP")
+    );
+    assert_eq!(req.query(), Some("instId=BTC-USDT-SWAP"));
     assert!(!req.is_signed());
 }
 

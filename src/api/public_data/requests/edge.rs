@@ -107,6 +107,12 @@ impl<'a> PublicOptionTradesRequest<'a> {
 }
 
 /// Query parameters for `GET /api/v5/public/market-data-history`.
+///
+/// Since `2026-08-06`, the maximum query range (`begin`..`end`) is **10 days**
+/// when `dateAggrType = "daily"` and **10 months** when
+/// `dateAggrType = "monthly"` (reduced from 20 days / 20 months). `monthly` is
+/// unsupported for `module = "6"`, and `module = "6"` with `instType = "OPTION"`
+/// returns only the day specified by `end`.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct MarketDataHistoryRequest<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -147,19 +153,28 @@ impl<'a> MarketDataHistoryRequest<'a> {
         self
     }
 
-    /// Set the documented date aggregation type.
+    /// Set the documented date aggregation type (`"daily"` or `"monthly"`).
+    ///
+    /// `monthly` is not supported for `module = "6"`. Maximum `begin`..`end`
+    /// range (`2026-08-06`) is 10 days for `daily` and 10 months for `monthly`.
     pub fn date_aggregation(mut self, value: impl Into<Cow<'a, str>>) -> Self {
         self.date_aggr_type = Some(value.into());
         self
     }
 
     /// Set the inclusive begin timestamp in milliseconds.
+    ///
+    /// Maximum span with `end` (`2026-08-06`, reduced from 20): **10 days** for
+    /// `daily`, **10 months** for `monthly`.
     pub fn begin(mut self, value: impl Into<Cow<'a, str>>) -> Self {
         self.begin = Some(value.into());
         self
     }
 
     /// Set the inclusive end timestamp in milliseconds.
+    ///
+    /// For `module = "6"` and `instType = "OPTION"`, OKX returns only data for
+    /// the day specified by `end`.
     pub fn end(mut self, value: impl Into<Cow<'a, str>>) -> Self {
         self.end = Some(value.into());
         self
@@ -479,6 +494,78 @@ impl<'a> SettlementHistoryRequest<'a> {
     /// Set the number of results. The documented maximum is 100.
     pub fn limit(mut self, value: impl Into<Cow<'a, str>>) -> Self {
         self.limit = Some(value.into());
+        self
+    }
+}
+
+/// Query parameters for `GET /api/v5/public/delta-hedge-currencies`.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DeltaHedgeCurrenciesRequest<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ccy: Option<Cow<'a, str>>,
+}
+
+impl<'a> DeltaHedgeCurrenciesRequest<'a> {
+    /// Create a delta-hedge currencies query returning the full symmetric mapping.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Filter the mapping to a single currency, e.g. `"ETH"`.
+    pub fn ccy(mut self, ccy: impl Into<Cow<'a, str>>) -> Self {
+        self.ccy = Some(ccy.into());
+        self
+    }
+}
+
+/// Query parameters for `GET /api/v5/public/corporate-actions`.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct CorporateActionsRequest<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ticker: Option<Cow<'a, str>>,
+    #[serde(rename = "instId", skip_serializing_if = "Option::is_none")]
+    inst_id: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    limit: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    after: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    before: Option<Cow<'a, str>>,
+}
+
+impl<'a> CorporateActionsRequest<'a> {
+    /// Create a corporate actions query across all stock-backed underlyings.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Filter by underlying stock ticker, e.g. `"AAPL"`. Mutually exclusive with `inst_id`.
+    pub fn ticker(mut self, ticker: impl Into<Cow<'a, str>>) -> Self {
+        self.ticker = Some(ticker.into());
+        self
+    }
+
+    /// Filter by instrument ID, e.g. `"AAPL-USDT-SWAP"`. Mutually exclusive with `ticker`.
+    pub fn inst_id(mut self, inst_id: impl Into<Cow<'a, str>>) -> Self {
+        self.inst_id = Some(inst_id.into());
+        self
+    }
+
+    /// Set the maximum number of events per page (default 20, maximum 100).
+    pub fn limit(mut self, limit: impl Into<Cow<'a, str>>) -> Self {
+        self.limit = Some(limit.into());
+        self
+    }
+
+    /// Pagination cursor to return older records (`nextAfter` from a previous response, or `caEventId` per docs).
+    pub fn after(mut self, after: impl Into<Cow<'a, str>>) -> Self {
+        self.after = Some(after.into());
+        self
+    }
+
+    /// Pagination cursor to return records newer than `caEventId`, exclusive.
+    pub fn before(mut self, before: impl Into<Cow<'a, str>>) -> Self {
+        self.before = Some(before.into());
         self
     }
 }

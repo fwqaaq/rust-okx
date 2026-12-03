@@ -14,6 +14,7 @@ use crate::api::copy_trading::CopyTrading;
 use crate::api::fiat::Fiat;
 use crate::api::finance::Finance;
 use crate::api::funding::Funding;
+use crate::api::glp::Glp;
 use crate::api::market::Market;
 use crate::api::public_data::PublicData;
 use crate::api::rfq::Rfq;
@@ -99,6 +100,11 @@ impl<T: Transport> OkxClient<T> {
     /// Access the (authenticated) funding-account and asset endpoints.
     pub fn funding(&self) -> Funding<'_, T> {
         Funding::new(self)
+    }
+
+    /// Access authenticated Global Liquidity Program (GLP) endpoints.
+    pub fn glp(&self) -> Glp<'_, T> {
+        Glp::new(self)
     }
 
     /// Access the (authenticated) asset conversion endpoints.

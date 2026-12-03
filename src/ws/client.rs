@@ -331,5 +331,38 @@ pub(crate) fn login_payload(credentials: &Credentials, timestamp: &str) -> Resul
 
 pub(crate) fn ws_url(group: WsChannelGroup, demo: bool) -> String {
     let host = if demo { "wspap.okx.com" } else { "ws.okx.com" };
-    format!("wss://{host}:8443/ws/v5/{}", group.path())
+    format!("wss://{host}/ws/v5/{}", group.path())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ws_url_has_no_deprecated_8443_port() {
+        // OKX retired port 8443 (public 2026-10-31, Colo 2026-11-16);
+        // wss:// defaults to 443.
+        for group in [
+            WsChannelGroup::Public,
+            WsChannelGroup::Private,
+            WsChannelGroup::Business,
+        ] {
+            for demo in [false, true] {
+                let url = ws_url(group, demo);
+                assert!(
+                    !url.contains(":8443"),
+                    "ws_url must not contain :8443, got {url}"
+                );
+                assert!(url.starts_with("wss://"), "unexpected scheme: {url}");
+            }
+        }
+        assert_eq!(
+            ws_url(WsChannelGroup::Public, false),
+            "wss://ws.okx.com/ws/v5/public"
+        );
+        assert_eq!(
+            ws_url(WsChannelGroup::Private, true),
+            "wss://wspap.okx.com/ws/v5/private"
+        );
+    }
 }

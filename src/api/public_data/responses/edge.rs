@@ -633,6 +633,272 @@ pub struct SettlementHistory {
     pub details: Vec<SettlementHistoryDetail>,
 }
 
+/// Delta-hedge currency mapping row returned by `GET /api/v5/public/delta-hedge-currencies`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct DeltaHedgeCurrency {
+    /// Currency, e.g. `AAPL` or `ETH`.
+    #[serde(default)]
+    pub ccy: String,
+    /// Currencies sharing the same underlying asset that can form a Delta hedge relationship with `ccy`.
+    #[serde(default, deserialize_with = "deserialize_vec_or_empty_string")]
+    pub hedge_ccy: Vec<String>,
+}
+
+/// Cash dividend details inside [`CorporateAction`].
+///
+/// Live OKX responses currently return `cashDividend` as a formatted summary
+/// string (for example `"USD 0.27 / share"`), which deserializes into
+/// [`Self::cash_dividend`]. Object payloads (both `{"cashDividend": "..."}`
+/// and the documented `gross`/`net`/`ccy`/`exDate`/`recordDate`/`paymentDate`
+/// fields) are also supported.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(from = "CorporateActionCashDividendRaw")]
+#[non_exhaustive]
+pub struct CorporateActionCashDividend {
+    /// Formatted cash dividend summary returned by live OKX responses, e.g. `"USD 0.27 / share"`.
+    pub cash_dividend: String,
+    /// Gross dividend amount per share (documented field; may be empty in live summaries).
+    pub gross: NumberString,
+    /// Net dividend amount per share (documented field; may be empty in live summaries).
+    pub net: NumberString,
+    /// Dividend currency, e.g. `USD`.
+    pub ccy: String,
+    /// Ex-dividend date in Unix milliseconds.
+    pub ex_date: NumberString,
+    /// Record date in Unix milliseconds.
+    pub record_date: NumberString,
+    /// Payment date in Unix milliseconds.
+    pub payment_date: NumberString,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CorporateActionCashDividendDetail {
+    #[serde(default)]
+    cash_dividend: String,
+    #[serde(default)]
+    gross: NumberString,
+    #[serde(default)]
+    net: NumberString,
+    #[serde(default)]
+    ccy: String,
+    #[serde(default)]
+    ex_date: NumberString,
+    #[serde(default)]
+    record_date: NumberString,
+    #[serde(default)]
+    payment_date: NumberString,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum CorporateActionCashDividendRaw {
+    Summary(String),
+    Detail(CorporateActionCashDividendDetail),
+}
+
+impl From<CorporateActionCashDividendRaw> for CorporateActionCashDividend {
+    fn from(raw: CorporateActionCashDividendRaw) -> Self {
+        match raw {
+            CorporateActionCashDividendRaw::Summary(cash_dividend) => Self {
+                cash_dividend,
+                ..Self::default()
+            },
+            CorporateActionCashDividendRaw::Detail(detail) => Self {
+                cash_dividend: detail.cash_dividend,
+                gross: detail.gross,
+                net: detail.net,
+                ccy: detail.ccy,
+                ex_date: detail.ex_date,
+                record_date: detail.record_date,
+                payment_date: detail.payment_date,
+            },
+        }
+    }
+}
+
+fn deserialize_optional_cash_dividend<'de, D>(
+    deserializer: D,
+) -> Result<Option<CorporateActionCashDividend>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let opt = Option::<CorporateActionCashDividend>::deserialize(deserializer)?;
+    Ok(opt.filter(|div| {
+        !(div.cash_dividend.is_empty()
+            && div.gross.is_empty()
+            && div.net.is_empty()
+            && div.ccy.is_empty()
+            && div.ex_date.is_empty()
+            && div.record_date.is_empty()
+            && div.payment_date.is_empty())
+    }))
+}
+
+/// Affected OKX instrument and its trading state inside [`CorporateAction`].
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CorporateActionInstrument {
+    /// Instrument ID, e.g. `AAPL-USDT-SWAP`.
+    #[serde(default)]
+    pub inst_id: String,
+    /// Instrument trading state (`live`, `rebase`, `post_only`, `suspend`).
+    #[serde(default)]
+    pub state: String,
+}
+
+/// Corporate action event returned by `GET /api/v5/public/corporate-actions`.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CorporateAction {
+    /// Corporate action event ID.
+    #[serde(default)]
+    pub ca_event_id: String,
+    /// Event version number, e.g. `1`. Incremented when event details are updated.
+    #[serde(default)]
+    pub event_version: u64,
+    /// Underlying stock ticker, e.g. `AAPL`.
+    #[serde(default)]
+    pub underlying: String,
+    /// Bloomberg Global Identifier (`bbGlobalId`).
+    #[serde(default)]
+    pub bb_global_id: String,
+    /// Exchange MIC code where the stock is listed, e.g. `XNAS`.
+    #[serde(default)]
+    pub exchange: String,
+    /// Corporate action type (`CASH_DIVIDEND`, `STOCK_SPLIT`, `REVERSE_STOCK_SPLIT`, `STOCK_DIVIDEND`, `SPINOFF`).
+    #[serde(default)]
+    pub action_type: String,
+    /// Corporate action classification (`DIVIDEND`, `SPLIT`, `RENAME`).
+    #[serde(default)]
+    pub ca_class: String,
+    /// Dividend size classification (`PENDING`, `SMALL`, `MEDIUM`, `LARGE`). Only applicable when `action_type` is `CASH_DIVIDEND`.
+    #[serde(default)]
+    pub dividend_size: String,
+    /// Cash dividend details. Only present when `action_type` is `CASH_DIVIDEND`.
+    #[serde(default, deserialize_with = "deserialize_optional_cash_dividend")]
+    pub cash_dividend: Option<CorporateActionCashDividend>,
+    /// Source ratio for stock splits. Only applicable when `action_type` involves splits; empty otherwise.
+    #[serde(default)]
+    pub ratio_from: NumberString,
+    /// Target ratio for stock splits. Only applicable when `action_type` involves splits; empty otherwise.
+    #[serde(default)]
+    pub ratio_to: NumberString,
+    /// Event processing status (`UPCOMING`, `SCHEDULED`, `PREPARING`, `PRE_PAUSE`, `PROGRESSING`, `COMPLETED`).
+    #[serde(default)]
+    pub status: String,
+    /// Planned cutover time in Unix milliseconds (documented field; live responses may instead populate `planned_cutover_at`).
+    #[serde(default)]
+    pub cutover_time: NumberString,
+    /// Planned cutover timestamp in ISO-8601 UTC format returned by live OKX responses, e.g. `"2026-12-11T01:00:00Z"`.
+    #[serde(default)]
+    pub planned_cutover_at: String,
+    /// Affected OKX instruments and their trading states.
+    #[serde(default, deserialize_with = "deserialize_vec_or_empty_string")]
+    pub instruments: Vec<CorporateActionInstrument>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CorporateActionsObject {
+    #[serde(default)]
+    data_status: String,
+    #[serde(default)]
+    data_as_of: String,
+    #[serde(default)]
+    next_after: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_vec_or_empty_string")]
+    events: Vec<CorporateAction>,
+}
+
+#[derive(Debug, Clone)]
+enum CorporateActionsRaw {
+    Object(CorporateActionsObject),
+    WrappedObject([CorporateActionsObject; 1]),
+    List(Vec<CorporateAction>),
+}
+
+impl<'de> Deserialize<'de> for CorporateActionsRaw {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        match value {
+            serde_json::Value::Object(map) => {
+                CorporateActionsObject::deserialize(serde_json::Value::Object(map))
+                    .map(Self::Object)
+                    .map_err(serde::de::Error::custom)
+            }
+            serde_json::Value::Array(mut items) => {
+                if items.is_empty() {
+                    Ok(Self::List(Vec::new()))
+                } else if items.len() == 1
+                    && items[0].as_object().is_some_and(|map| {
+                        map.contains_key("events")
+                            || map.contains_key("dataStatus")
+                            || map.contains_key("dataAsOf")
+                            || map.contains_key("nextAfter")
+                    })
+                {
+                    let first = items.swap_remove(0);
+                    let obj = CorporateActionsObject::deserialize(first)
+                        .map_err(serde::de::Error::custom)?;
+                    Ok(Self::WrappedObject([obj]))
+                } else {
+                    Vec::<CorporateAction>::deserialize(serde_json::Value::Array(items))
+                        .map(Self::List)
+                        .map_err(serde::de::Error::custom)
+                }
+            }
+            _ => Err(serde::de::Error::custom(
+                "expected corporate actions object or array",
+            )),
+        }
+    }
+}
+
+/// Corporate actions payload returned by `GET /api/v5/public/corporate-actions`.
+///
+/// Live OKX responses return a single-element array wrapping an object
+/// (`[{"dataStatus", "dataAsOf", "nextAfter", "events"}]`). Bare wrapper objects
+/// and the OKX API reference flat array of [`CorporateAction`] items also
+/// deserialize into [`CorporateActions`].
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(from = "CorporateActionsRaw")]
+#[non_exhaustive]
+pub struct CorporateActions {
+    /// Data status reported by the live endpoint, e.g. `"SUCCESS"`, or empty when deserialized from a flat array.
+    pub data_status: String,
+    /// Snapshot timestamp in ISO-8601 UTC format reported by the live endpoint, or empty when omitted.
+    pub data_as_of: String,
+    /// Pagination cursor (`nextAfter`) for fetching the next page via `after`, when present.
+    pub next_after: Option<String>,
+    /// Corporate action events.
+    pub events: Vec<CorporateAction>,
+}
+
+impl From<CorporateActionsRaw> for CorporateActions {
+    fn from(raw: CorporateActionsRaw) -> Self {
+        match raw {
+            CorporateActionsRaw::Object(obj) | CorporateActionsRaw::WrappedObject([obj]) => Self {
+                data_status: obj.data_status,
+                data_as_of: obj.data_as_of,
+                next_after: obj.next_after.filter(|s| !s.is_empty()),
+                events: obj.events,
+            },
+            CorporateActionsRaw::List(events) => Self {
+                events,
+                ..Self::default()
+            },
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -130,6 +130,57 @@ impl From<BookLevelRaw> for OrderBookLevel {
     }
 }
 
+/// A consolidated Retail Price Improvement (RPI) order book snapshot from
+/// `GET /api/v5/market/books-rpi`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RpiOrderBook {
+    /// Ask levels, sorted from best (lowest) price.
+    #[serde(default)]
+    pub asks: Vec<RpiBookLevel>,
+    /// Bid levels, sorted from best (highest) price.
+    #[serde(default)]
+    pub bids: Vec<RpiBookLevel>,
+    /// Snapshot timestamp (Unix milliseconds).
+    #[serde(default)]
+    pub ts: NumberString,
+    /// Sequence ID of the current message (returned as a JSON number).
+    #[serde(default)]
+    pub seq_id: i64,
+}
+
+/// A single four-value RPI order-book level shared by REST (`books-rpi`) and
+/// WebSocket (`books-rpi`, `bbo-rpi-tbt`).
+///
+/// On the wire OKX encodes a level as `[price, totalQty, nonRpiQty, count]`,
+/// where tradeable RPI quantity equals `total_qty - non_rpi_qty`.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(from = "Vec<NumberString>", rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RpiBookLevel {
+    /// Price at this level.
+    pub price: NumberString,
+    /// Total quantity available for execution at this level (organic + tradeable RPI).
+    pub total_qty: NumberString,
+    /// Organic (non-RPI) portion of the quantity at this level.
+    pub non_rpi_qty: NumberString,
+    /// Total number of orders aggregated at this level.
+    pub count: NumberString,
+}
+
+impl From<Vec<NumberString>> for RpiBookLevel {
+    fn from(values: Vec<NumberString>) -> Self {
+        let mut iter = values.into_iter();
+        Self {
+            price: iter.next().unwrap_or_default(),
+            total_qty: iter.next().unwrap_or_default(),
+            non_rpi_qty: iter.next().unwrap_or_default(),
+            count: iter.next().unwrap_or_default(),
+        }
+    }
+}
+
 /// A full order book snapshot.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

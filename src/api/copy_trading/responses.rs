@@ -563,3 +563,13 @@ pub struct CopyTraders {
     #[serde(default)]
     pub copy_traders: Vec<CopyTrader>,
 }
+
+/// Universal Signal Clone sharing link returned by `POST /api/v5/copytrade/create-sgl-link`.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SignalLink {
+    /// Universal sharing link that prefills order parameters in the OKX App trading panel.
+    #[serde(default)]
+    pub short_link: String,
+}

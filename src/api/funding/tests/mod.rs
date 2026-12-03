@@ -5,6 +5,7 @@ mod assets;
 mod deposits;
 mod edge;
 mod transfers;
+mod travel_rule;
 mod withdrawals;
 
 fn signed_client(mock: MockTransport) -> OkxClient<MockTransport> {

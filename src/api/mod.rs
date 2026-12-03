@@ -11,6 +11,7 @@ pub mod copy_trading;
 pub mod fiat;
 pub mod finance;
 pub mod funding;
+pub mod glp;
 pub mod market;
 pub mod public_data;
 pub mod rfq;

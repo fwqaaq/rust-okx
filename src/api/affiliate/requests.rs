@@ -16,11 +16,35 @@ pub struct PerformanceSummaryRequest {
 }
 
 /// Request selecting one invitee.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InviteeDetailRequest {
-    /// Invitee user ID.
+    /// Invitee user ID (master account UID; returned metrics include master and sub-accounts).
     pub uid: String,
+    /// Stats window for `volPeriod` in the response: `last_7d`, `last_30d`,
+    /// `this_month`, `last_month`, `total`, `today`, or `this_week`.
+    ///
+    /// When omitted, `volPeriod` is omitted from the response. `custom` is not
+    /// supported on this endpoint (passing `custom` or an unknown value returns
+    /// OKX error `51000`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub period_type: Option<String>,
+}
+
+impl InviteeDetailRequest {
+    /// Create an invitee-detail query for a master account UID.
+    pub fn new(uid: impl Into<String>) -> Self {
+        Self {
+            uid: uid.into(),
+            period_type: None,
+        }
+    }
+
+    /// Set the stats window (`periodType`) used to populate `volPeriod`.
+    pub fn period_type(mut self, period_type: impl Into<String>) -> Self {
+        self.period_type = Some(period_type.into());
+        self
+    }
 }
 
 /// Filters for the paginated invitee list.
@@ -60,6 +84,25 @@ pub struct InviteeListRequest {
     /// Sub-affiliate user ID.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sub_affiliate_uid: Option<String>,
+    /// External user UIDs for exact match (same `uid` returned in responses).
+    ///
+    /// Accepts a single UID or up to 100 comma-separated UIDs; unknown UIDs are
+    /// silently skipped (if none resolve, an empty page is returned).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uid: Option<String>,
+    /// Inclusive lower bound on `joinTime` (Unix milliseconds).
+    ///
+    /// Must be sent together with `join_time_end` (independent of
+    /// `period_type`/`begin`/`end`); span must not exceed 90 days and cannot
+    /// be earlier than 180 days ago.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub join_time_begin: Option<String>,
+    /// Inclusive upper bound on `joinTime` (Unix milliseconds).
+    ///
+    /// Must be sent together with `join_time_begin` (span <= 90 days, not
+    /// earlier than 180 days ago).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub join_time_end: Option<String>,
 }
 
 /// Filters for affiliate invitation links.

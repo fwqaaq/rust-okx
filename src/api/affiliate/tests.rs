@@ -42,12 +42,36 @@ async fn invitee_detail_matches_official_example() {
         .affiliate()
         .get_invitee_detail(&InviteeDetailRequest {
             uid: "11111111".into(),
+            ..Default::default()
         })
         .await
         .unwrap();
 
     assert_eq!(rows[0].affiliate_code, "HIIIIII");
     assert_eq!(rows[0].invitee_rebate_rate.as_str(), "0.39");
+    assert!(rows[0].vol_period.is_empty());
+    assert_eq!(mock.captured().query(), Some("uid=11111111"));
+    assert!(mock.captured().is_signed());
+}
+
+#[tokio::test]
+async fn invitee_detail_with_period_type_serializes_query_and_parses_vol_period() {
+    let body = r#"{"msg":"","code":"0","data":[{"accFee":"0","affiliateCode":"HIIIIII","depAmt":"0","wdAmt":"0","firstTradeTime":"","inviteeLevel":"2","inviteeRebateRate":"0.39","joinTime":"1712546713000","kycTime":"","level":"Lv1","region":"Vietnam","totalCommission":"0","volMonth":"0","totalVol":"0","volPeriod":"1234.56"}]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+    let request = InviteeDetailRequest::new("11111111").period_type("last_30d");
+
+    let rows = client
+        .affiliate()
+        .get_invitee_detail(&request)
+        .await
+        .unwrap();
+
+    assert_eq!(rows[0].vol_period.as_str(), "1234.56");
+    assert_eq!(
+        mock.captured().query(),
+        Some("uid=11111111&periodType=last_30d")
+    );
     assert!(mock.captured().is_signed());
 }
 
@@ -67,5 +91,29 @@ async fn invitee_list_retains_total_page_metadata() {
     assert_eq!(page.total_page.as_str(), "5");
     assert_eq!(page.data[0].uid, "835449167911924693");
     assert_eq!(mock.captured().query(), Some("page=1&kycStatus=verified"));
+    assert!(mock.captured().is_signed());
+}
+
+#[tokio::test]
+async fn invitee_list_serializes_uid_and_join_time_filters() {
+    let body = r#"{"code":"0","msg":"","totalPage":"5","data":[{"uid":"835449167911924693","country":"CN","joinTime":"1777448564000","firstTradeTime":"","channelName":"X2UWA2T89","rebateRate":"0.1600","feeTierRank":"0","kycStatus":"verified","kycTime":"1777448563000","depAmt":"0.0000000000","totalVol":"0.0000000000","totalFee":"0.0000000000","totalCommission":"0.0000000000","isCompliant":true}]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+    let request = InviteeListRequest {
+        uid: Some("835449167911924693,835449167911924700".into()),
+        join_time_begin: Some("1777000000000".into()),
+        join_time_end: Some("1777500000000".into()),
+        ..Default::default()
+    };
+
+    let page = client.affiliate().get_invitees(&request).await.unwrap();
+
+    assert_eq!(page.data[0].uid, "835449167911924693");
+    assert_eq!(
+        mock.captured().query(),
+        Some(
+            "uid=835449167911924693%2C835449167911924700&joinTimeBegin=1777000000000&joinTimeEnd=1777500000000"
+        )
+    );
     assert!(mock.captured().is_signed());
 }

@@ -27,6 +27,46 @@ impl<'a, T: Transport> Trade<'a, T> {
     /// contains one [`PlaceOrderResult`]; inspect its
     /// [`s_code`](PlaceOrderResult::s_code) to confirm acceptance (`"0"`).
     ///
+    /// # Feature activation (`54109` / `51773`)
+    ///
+    /// If order placement returns OKX error code `54109` (for instance when
+    /// trading USDC order books before feature enrollment), call
+    /// [`Account::activate_feature`](crate::api::account::Account::activate_feature)
+    /// (`POST /api/v5/account/activate-feature`, e.g. with `feature: "1"`) and
+    /// retry. Do **not** call `activate-feature` proactively unless `54109` is
+    /// returned. Activation is shared once across the master account and all
+    /// sub-accounts, while error code `51773` indicates the account does not
+    /// support the requested feature.
+    ///
+    /// # RPI spacing, minimum notional (`54051`) & Crypto-USD migration (`tradeQuoteCcy`)
+    ///
+    /// - **RPI spacing & visibility (`2026-08-11`)**: [`OrderType::Rpi`](crate::model::OrderType::Rpi)
+    ///   maker orders are subject to `rpiMinLevel` / `rpiMinPxBand` spacing rules
+    ///   that reference **only the first visible opposite-side RPI order**; hidden
+    ///   RPI orders are excluded from cross and price-level checks (if no visible
+    ///   opposite-side RPI exists, cross-check uses the opposite-side organic best
+    ///   bid/offer and the price-level check passes). Setting `rpi_px_round(true)`
+    ///   rounds violating prices outward past the first visible opposite-side RPI.
+    /// - **RPI minimum notional (`2026-09-15`, error `54051`)**: For
+    ///   [`OrderType::Rpi`](crate::model::OrderType::Rpi) maker orders, OKX
+    ///   enforces server-side minimum notional thresholds (`SPOT` 500 USD,
+    ///   `FUTURES` 2000 USD, `SWAP` 5000 USD) and rejects breaches with error
+    ///   code `54051`. Amendments via [`amend_order`](Self::amend_order) /
+    ///   [`amend_multiple_orders`](Self::amend_multiple_orders) re-check this
+    ///   threshold only when `newSz` is supplied (amending only `newPx` does not
+    ///   re-validate).
+    /// - Batch requests ([`place_multiple_orders`](Self::place_multiple_orders),
+    ///   [`amend_multiple_orders`](Self::amend_multiple_orders)) validate each
+    ///   order independently.
+    /// - OKX error codes (`54109`, `54051`, `51773`, etc.) are passed through
+    ///   verbatim as raw `String` values (in [`PlaceOrderResult::s_code`],
+    ///   [`AmendOrderResult::s_code`], or [`RestError::Okx`](crate::RestError::Okx))
+    ///   with no closed error-code enum.
+    /// - Legacy Crypto-USD spot instruments have migrated to Crypto-USDC; use
+    ///   `"USDC"` (or the migrated Crypto-USDC instrument) by default, and set
+    ///   [`PlaceOrderRequest::trade_quote_ccy`] to `"USD"` explicitly if you
+    ///   continue trading USD.
+    ///
     /// # Errors
     ///
     /// Returns [`RestError::Configuration`](crate::RestError::Configuration) without credentials, [`RestError::Okx`](crate::RestError::Okx) on a
@@ -40,7 +80,10 @@ impl<'a, T: Transport> Trade<'a, T> {
 
     /// Place multiple orders.
     ///
-    /// `POST /api/v5/trade/batch-orders`. Authenticated.
+    /// `POST /api/v5/trade/batch-orders`. Authenticated. Each order in the
+    /// batch is validated independently (for example, an RPI `54051` minimum
+    /// notional breach rejects only that order); error codes pass through as
+    /// raw `String` values.
     ///
     /// # Errors
     ///
@@ -82,7 +125,14 @@ impl<'a, T: Transport> Trade<'a, T> {
 
     /// Amend an existing order.
     ///
-    /// `POST /api/v5/trade/amend-order`. Authenticated.
+    /// `POST /api/v5/trade/amend-order`. Authenticated. For `OrderType::Rpi`
+    /// maker orders, OKX re-checks minimum notional thresholds (`SPOT` 500 /
+    /// `FUTURES` 2000 / `SWAP` 5000 USD, error `54051`) only when `newSz` is
+    /// provided (amending only `newPx` does not re-validate), and enforces
+    /// `2026-08-11` spacing/visibility rules against only the first visible
+    /// opposite-side RPI order (hidden RPI excluded; `rpiPxRound` rounds
+    /// outward when enabled). Error codes pass through as raw `String` values
+    /// in [`AmendOrderResult::s_code`] or [`RestError::Okx`](crate::RestError::Okx).
     ///
     /// # Errors
     ///
@@ -96,7 +146,9 @@ impl<'a, T: Transport> Trade<'a, T> {
 
     /// Amend multiple existing orders.
     ///
-    /// `POST /api/v5/trade/amend-batch-orders`. Authenticated.
+    /// `POST /api/v5/trade/amend-batch-orders`. Authenticated. Each amendment in
+    /// the batch is validated independently (including RPI `54051` checks when
+    /// `newSz` is provided; changing only `newPx` does not re-check).
     ///
     /// # Errors
     ///

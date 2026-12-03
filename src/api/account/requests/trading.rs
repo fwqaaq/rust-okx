@@ -124,7 +124,11 @@ impl<'a> AdjustLeverageInfoRequest<'a> {
         self
     }
 
-    /// Set the position side.
+    /// Set the position side (`net` by default).
+    ///
+    /// In `long`/`short` position mode for `SWAP`/`FUTURES`, specifying
+    /// [`PositionSide::Long`] or [`PositionSide::Short`] is recommended so
+    /// `estMaxAmt` reflects direction-specific position tier limits (`2026-11-11`).
     pub fn position_side(mut self, pos_side: PositionSide) -> Self {
         self.pos_side = Some(pos_side);
         self

@@ -287,4 +287,31 @@ impl<'a, T: Transport> Funding<'a, T> {
     ) -> Result<Vec<WithdrawalRecord>, Error> {
         self.client.get(WITHDRAWAL_HISTORY, request, true).await
     }
+
+    /// Retrieve deposits currently locked under the Travel Rule.
+    ///
+    /// `GET /api/v5/asset/travel-rule/get-locked`. Authenticated.
+    ///
+    /// # Errors
+    ///
+    /// See [`get_currencies`](Self::get_currencies).
+    pub async fn get_locked_travel_rule_deposits(
+        &self,
+    ) -> Result<Vec<LockedTravelRuleDeposit>, Error> {
+        self.client.get(TRAVEL_RULE_GET_LOCKED, &(), true).await
+    }
+
+    /// Submit originator information to unlock a deposit locked under the Travel Rule.
+    ///
+    /// `POST /api/v5/asset/travel-rule/unlock`. Authenticated.
+    ///
+    /// # Errors
+    ///
+    /// See [`get_currencies`](Self::get_currencies).
+    pub async fn unlock_travel_rule_deposit(
+        &self,
+        request: &UnlockTravelRuleDepositRequest<'_>,
+    ) -> Result<Vec<UnlockTravelRuleDepositResult>, Error> {
+        self.client.post(TRAVEL_RULE_UNLOCK, request, true).await
+    }
 }

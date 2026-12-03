@@ -69,6 +69,25 @@ pub struct SetAutoEarnResult {
     pub apr: NumberString,
 }
 
+/// Currency auto-earn availability, APR, and quota returned by `GET /api/v5/account/auto-earn-info`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AutoEarnInfo {
+    /// Currency, e.g. `BTC`.
+    #[serde(default)]
+    pub ccy: String,
+    /// Auto earn type (`0`: auto lend/staking, `1`: USDG earn).
+    #[serde(default)]
+    pub earn_type: String,
+    /// Current auto earn APR (e.g. `0.0315` represents 3.15%).
+    #[serde(default)]
+    pub earn_apr: NumberString,
+    /// Master account auto earn quota in `ccy`, or empty when unlimited.
+    #[serde(default)]
+    pub earn_quota: NumberString,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -390,4 +390,23 @@ impl<'a, T: Transport> CopyTrading<'a, T> {
     ) -> Result<Vec<CopyTraders>, Error> {
         self.client.get(PUBLIC_COPY_TRADERS, request, false).await
     }
+
+    /// Generate a universal Signal Clone sharing link for an order.
+    ///
+    /// `POST /api/v5/copytrade/create-sgl-link`. Authenticated.
+    ///
+    /// Signal Clone must be enabled for the requesting account, `order_id` must belong to that
+    /// account, and only USDT-margined perpetual contracts (`-USDT-SWAP`) are supported.
+    ///
+    /// See the [OKX API documentation](https://www.okx.com/docs-v5/log_en/#upcoming-changes-signal-clone-new-api-endpoint).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for missing credentials, transport/decode failures, or an OKX error.
+    pub async fn create_signal_link(
+        &self,
+        request: &CreateSignalLinkRequest,
+    ) -> Result<Vec<SignalLink>, Error> {
+        self.client.post(CREATE_SIGNAL_LINK, request, true).await
+    }
 }

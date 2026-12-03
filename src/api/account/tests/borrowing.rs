@@ -2,9 +2,9 @@ use crate::model::TradeMode;
 use crate::test_util::MockTransport;
 
 use super::super::{
-    BalanceRequest, InterestAccruedRequest, InterestLimitsRequest, MaxLoanRequest,
-    SetAutoEarnRequest, SetAutoLoanRequest, SetAutoRepayRequest, SpotBorrowRepayHistoryRequest,
-    SpotManualBorrowRepayRequest,
+    AutoEarnInfoRequest, BalanceRequest, InterestAccruedRequest, InterestLimitsRequest,
+    MaxLoanRequest, SetAutoEarnRequest, SetAutoLoanRequest, SetAutoRepayRequest,
+    SpotBorrowRepayHistoryRequest, SpotManualBorrowRepayRequest,
 };
 use super::signed_client;
 
@@ -186,4 +186,65 @@ async fn set_auto_earn_posts_body() {
     assert_eq!(sent["earnType"], "0");
     assert_eq!(sent["ccy"], "BTC");
     assert_eq!(sent["action"], "turn_on");
+}
+
+#[tokio::test]
+async fn get_auto_earn_info_omits_default_query_and_parses_official_example() {
+    let body = r#"{"code":"0","msg":"","data":[{"ccy":"USDT","earnType":"0","earnApr":"0.0227","earnQuota":"5000000"}]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+
+    let rows = client
+        .account()
+        .get_auto_earn_info(&AutoEarnInfoRequest::new())
+        .await
+        .unwrap();
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].ccy, "USDT");
+    assert_eq!(rows[0].earn_type, "0");
+    assert_eq!(rows[0].earn_apr.as_str(), "0.0227");
+    assert_eq!(rows[0].earn_quota.as_str(), "5000000");
+
+    let req = mock.captured();
+    assert_eq!(req.method, http::Method::GET);
+    assert!(req.uri.ends_with("/api/v5/account/auto-earn-info"));
+    assert_eq!(req.query(), None);
+    assert!(req.is_signed());
+}
+
+#[tokio::test]
+async fn get_auto_earn_info_filters_and_handles_unlimited_or_empty() {
+    let body = r#"{"code":"0","msg":"","data":[{"ccy":"BTC","earnType":"1","earnApr":"0.015","earnQuota":""}]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+    let request = AutoEarnInfoRequest::new().currency("BTC").earn_type("1");
+
+    let rows = client.account().get_auto_earn_info(&request).await.unwrap();
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].ccy, "BTC");
+    assert_eq!(rows[0].earn_type, "1");
+    assert_eq!(rows[0].earn_apr.as_str(), "0.015");
+    assert!(rows[0].earn_quota.is_empty());
+
+    let req = mock.captured();
+    assert_eq!(req.method, http::Method::GET);
+    assert!(
+        req.uri
+            .ends_with("/api/v5/account/auto-earn-info?ccy=BTC&earnType=1")
+    );
+    assert_eq!(req.query(), Some("ccy=BTC&earnType=1"));
+    assert!(req.is_signed());
+
+    let empty_mock = MockTransport::new(r#"{"code":"0","msg":"","data":[]}"#);
+    let empty_client = signed_client(empty_mock.clone());
+    let empty_rows = empty_client
+        .account()
+        .get_auto_earn_info(&request)
+        .await
+        .unwrap();
+    assert!(empty_rows.is_empty());
+    let empty_req = empty_mock.captured();
+    assert!(empty_req.is_signed());
 }

@@ -255,6 +255,11 @@ impl<'a, T: Transport> Account<'a, T> {
     ///
     /// `GET /api/v5/account/adjust-leverage-info`. Authenticated.
     ///
+    /// In `long`/`short` position mode for `SWAP` and `FUTURES` (`2026-11-11`),
+    /// position tier gradient factors differ between long and short directions;
+    /// specify [`AdjustLeverageInfoRequest::position_side`] (`long` or `short`)
+    /// for accurate direction-specific `estMaxAmt` results.
+    ///
     /// # Errors
     ///
     /// Returns [`RestError::Configuration`](crate::RestError::Configuration) if no credentials are set,
@@ -270,6 +275,11 @@ impl<'a, T: Transport> Account<'a, T> {
     ///
     /// `GET /api/v5/account/max-size`. Authenticated.
     ///
+    /// In `long`/`short` position mode for `FUTURES`/`SWAP` (`2026-11-11`),
+    /// position tier limits are calculated per direction: [`MaxOrderSize::max_buy`]
+    /// uses the remaining long-side tier limit and [`MaxOrderSize::max_sell`]
+    /// uses the remaining short-side tier limit.
+    ///
     /// # Errors
     ///
     /// Returns [`RestError::Configuration`](crate::RestError::Configuration) if no credentials are set,
@@ -284,6 +294,11 @@ impl<'a, T: Transport> Account<'a, T> {
     /// Retrieve maximum available size for an instrument.
     ///
     /// `GET /api/v5/account/max-avail-size`. Authenticated.
+    ///
+    /// In `long`/`short` position mode for `FUTURES`/`SWAP` (`2026-11-11`),
+    /// [`MaxAvailableSize::avail_buy`] uses the remaining long-side position tier
+    /// limit and [`MaxAvailableSize::avail_sell`] uses the remaining short-side
+    /// position tier limit.
     ///
     /// # Errors
     ///
@@ -575,6 +590,34 @@ impl<'a, T: Transport> Account<'a, T> {
             .await
     }
 
+    /// Activate an account-level trading feature (such as USDC order book trading).
+    ///
+    /// `POST /api/v5/account/activate-feature`. Authenticated.
+    ///
+    /// Call this endpoint **only** when order placement returns OKX error code
+    /// `54109` (for example with `feature: "1"` for USDC order book trading);
+    /// manual calls without `54109` are unnecessary. Activation is shared once
+    /// across the master account and all sub-accounts (calling from either the
+    /// master account or any sub-account activates the entire hierarchy). OKX
+    /// returns error code `51773` when the account does not support the
+    /// requested feature.
+    ///
+    /// On success OKX returns an empty `data` array (`Vec::is_empty()`).
+    ///
+    /// See the [OKX API documentation](https://www.okx.com/docs-v5/en/#trading-account-rest-api-activate-feature).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RestError::Configuration`](crate::RestError::Configuration) if no credentials are set,
+    /// [`RestError::Okx`](crate::RestError::Okx) on a non-zero OKX code (including `51773` when unsupported),
+    /// or transport/decode errors.
+    pub async fn activate_feature(
+        &self,
+        request: &ActivateFeatureRequest<'_>,
+    ) -> Result<Vec<ActivateFeatureResult>, Error> {
+        self.client.post(ACTIVATE_FEATURE, request, true).await
+    }
+
     /// Build simulated positions and equity.
     ///
     /// `POST /api/v5/account/position-builder`. Authenticated.
@@ -794,6 +837,23 @@ impl<'a, T: Transport> Account<'a, T> {
         self.client.post(SET_AUTO_EARN, request, true).await
     }
 
+    /// Retrieve currencies supporting auto earn with their current APR and quota.
+    ///
+    /// `GET /api/v5/account/auto-earn-info`. Authenticated.
+    ///
+    /// See the [OKX API documentation](https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-auto-earn-info).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RestError::Configuration`](crate::RestError::Configuration) if no credentials are set,
+    /// [`RestError::Okx`](crate::RestError::Okx) on a non-zero OKX code, or transport/decode errors.
+    pub async fn get_auto_earn_info(
+        &self,
+        request: &AutoEarnInfoRequest<'_>,
+    ) -> Result<Vec<AutoEarnInfo>, Error> {
+        self.client.get(AUTO_EARN_INFO, request, true).await
+    }
+
     /// Retrieve Market Maker Protection configuration and trigger status.
     ///
     /// `GET /api/v5/account/mmp-config`. Authenticated.
@@ -873,5 +933,25 @@ impl<'a, T: Transport> Account<'a, T> {
         request: &DemoAdjustBalanceRequest<'_>,
     ) -> Result<Vec<DemoAdjustBalanceResult>, Error> {
         self.client.post(DEMO_ADJUST_BALANCE, request, true).await
+    }
+
+    /// Retrieve the current-month budget for each active Liquidity Booster program.
+    ///
+    /// Only master account API keys are supported; an empty vector is returned if the account has
+    /// no effective enrollment.
+    ///
+    /// `GET /api/v5/account/liquidity-booster-budget`. Authenticated.
+    ///
+    /// See the [OKX API documentation](https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-liquidity-booster-budget).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RestError::Configuration`](crate::RestError::Configuration) if no credentials are set,
+    /// [`RestError::Okx`](crate::RestError::Okx) on a non-zero OKX code (e.g. `50030` for sub-account
+    /// API keys), or transport/decode errors.
+    pub async fn get_liquidity_booster_budget(&self) -> Result<Vec<LiquidityBoosterBudget>, Error> {
+        self.client
+            .get(LIQUIDITY_BOOSTER_BUDGET, &EmptyRequest {}, true)
+            .await
     }
 }

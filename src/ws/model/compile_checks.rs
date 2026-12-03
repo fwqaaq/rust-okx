@@ -19,6 +19,8 @@ fn all_exported_websocket_models_are_deserializable() {
     assert_deserializable::<CandleUpdate>();
     assert_deserializable::<OptionTradeUpdate>();
     assert_deserializable::<OrderBookUpdate>();
+    assert_deserializable::<RpiBookLevel>();
+    assert_deserializable::<RpiOrderBookUpdate>();
     assert_deserializable::<TickerUpdate>();
     assert_deserializable::<TradeUpdate>();
 

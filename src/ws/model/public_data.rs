@@ -32,6 +32,16 @@ pub struct InstrumentUpcomingParamChange {
 
 /// Public-data `instruments` channel row.
 ///
+/// # Incremental pushes & Crypto-USD migration (`2026-09-30`)
+///
+/// - OKX may send incremental updates rather than full snapshots whenever
+///   instrument state, trading parameters (`tickSz`, `minSz`, `maxMktSz`), or
+///   `expTime`/`listTime` change; upsert local caches by [`inst_id`](Self::inst_id)
+///   and do not assume every push contains the complete instrument list.
+/// - Legacy Crypto-USD spot instruments have migrated to Crypto-USDC; check
+///   [`trade_quote_ccy_list`](Self::trade_quote_ccy_list) for supported quote
+///   currencies.
+///
 /// OKX docs: <https://www.okx.com/docs-v5/en/#order-book-trading-public-data-ws-instruments-channel>
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]

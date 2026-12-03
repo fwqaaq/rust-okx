@@ -150,17 +150,17 @@ async fn order_precheck_posts_only_documented_fields_and_decodes_response() {
 }
 
 #[test]
-fn order_precheck_serializes_documented_event_outcome_and_elp_order_type() {
+fn order_precheck_serializes_documented_event_outcome_and_rpi_order_type() {
     let request = OrderPrecheckRequest::new(
         "EVENTS-US-2026",
         TradeMode::Cash,
         OrderSide::Buy,
-        OrderType::Elp,
+        OrderType::Rpi,
         "1",
     )
     .outcome("yes");
 
     let sent = serde_json::to_value(request).unwrap();
-    assert_eq!(sent["ordType"], "elp");
+    assert_eq!(sent["ordType"], "rpi");
     assert_eq!(sent["outcome"], "yes");
 }

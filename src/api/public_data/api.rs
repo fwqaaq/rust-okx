@@ -24,6 +24,10 @@ impl<'a, T: Transport> PublicData<'a, T> {
     /// `GET /api/v5/public/instruments`. Public.
     ///
     /// `inst_family` is required for `FUTURES`, `SWAP`, and `OPTION` and ignored for `SPOT`/`MARGIN`.
+    /// Legacy Crypto-USD spot instruments have migrated to Crypto-USDC; inspect
+    /// [`Instrument::trade_quote_ccy_list`] for supported quote currencies. (When
+    /// subscribing via WebSocket `instruments`, OKX may send incremental updates
+    /// keyed by `instId` rather than full snapshots.)
     ///
     /// # Errors
     ///
@@ -162,9 +166,12 @@ impl<'a, T: Transport> PublicData<'a, T> {
         self.client.get(UNDERLYING, request, false).await
     }
 
-    /// Retrieve insurance-fund snapshots.
+    /// Retrieve security-fund (formerly insurance-fund) snapshots (last 30 days).
     ///
     /// `GET /api/v5/public/insurance-fund`. Public.
+    ///
+    /// Breaking rework in `0.7.0`: [`InsuranceFund`] now mirrors OKX's nested
+    /// `{total, instFamily, instType, details[...]}` structure.
     ///
     /// # Errors
     ///
@@ -281,6 +288,11 @@ impl<'a, T: Transport> PublicData<'a, T> {
     /// Retrieve public market-data history.
     ///
     /// `GET /api/v5/public/market-data-history`. Public.
+    ///
+    /// Since `2026-08-06`, the maximum query span between `begin` and `end` is
+    /// **10 days** for `daily` aggregation and **10 months** for `monthly`
+    /// aggregation (reduced from 20 days / 20 months). `monthly` is not
+    /// supported for `module = "6"`.
     ///
     /// # Errors
     ///
@@ -423,5 +435,35 @@ impl<'a, T: Transport> PublicData<'a, T> {
         request: &SettlementHistoryRequest<'_>,
     ) -> Result<Vec<SettlementHistory>, Error> {
         self.client.get(SETTLEMENT_HISTORY, request, false).await
+    }
+
+    /// Retrieve currencies that share the same underlying asset and can form a Delta hedge relationship.
+    ///
+    /// `GET /api/v5/public/delta-hedge-currencies`. Public.
+    ///
+    /// # Errors
+    ///
+    /// See [`get_system_time`](Self::get_system_time).
+    pub async fn get_delta_hedge_currencies(
+        &self,
+        request: &DeltaHedgeCurrenciesRequest<'_>,
+    ) -> Result<Vec<DeltaHedgeCurrency>, Error> {
+        self.client
+            .get(DELTA_HEDGE_CURRENCIES, request, false)
+            .await
+    }
+
+    /// Retrieve corporate action events of underlying stocks, including planned execution time, processing status, and affected OKX instruments.
+    ///
+    /// `GET /api/v5/public/corporate-actions`. Public.
+    ///
+    /// # Errors
+    ///
+    /// See [`get_system_time`](Self::get_system_time).
+    pub async fn get_corporate_actions(
+        &self,
+        request: &CorporateActionsRequest<'_>,
+    ) -> Result<CorporateActions, Error> {
+        self.client.get(CORPORATE_ACTIONS, request, false).await
     }
 }

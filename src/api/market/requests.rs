@@ -103,6 +103,31 @@ impl<'a> OrderBookRequest<'a> {
     }
 }
 
+/// Request for [`get_rpi_orderbook`](crate::api::market::Market::get_rpi_orderbook).
+#[derive(Debug, Clone, Serialize)]
+pub struct RpiOrderBookRequest<'a> {
+    #[serde(rename = "instId")]
+    inst_id: Cow<'a, str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sz: Option<u32>,
+}
+
+impl<'a> RpiOrderBookRequest<'a> {
+    /// Create an RPI order-book query for an instrument.
+    pub fn new(inst_id: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            inst_id: inst_id.into(),
+            sz: None,
+        }
+    }
+
+    /// Set the depth, i.e. the number of price levels per side (OKX default 1, max 400).
+    pub fn size(mut self, sz: u32) -> Self {
+        self.sz = Some(sz);
+        self
+    }
+}
+
 /// Request for [`get_full_orderbook`](crate::api::market::Market::get_full_orderbook).
 #[derive(Debug, Clone, Serialize)]
 pub struct FullOrderBookRequest<'a> {

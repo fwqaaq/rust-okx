@@ -14,6 +14,7 @@ fn account_configuration_mutations_todo() {
     // API: POST /api/v5/account/set-collateral-assets
     // API: POST /api/v5/account/set-fee-type
     // API: POST /api/v5/account/activate-option
+    // API: POST /api/v5/account/activate-feature
     // API: POST /api/v5/account/set-auto-repay
     // API: POST /api/v5/account/set-auto-earn
     // STATUS: TODO — these calls persistently change account configuration.

@@ -36,6 +36,13 @@ pub use risk_controls::*;
 /// Construct with [`PlaceOrderRequest::new`] (required fields) and chain setters
 /// for optional fields. Optional fields are omitted from the request body when
 /// unset.
+///
+/// If order placement returns OKX error code `54109`, call
+/// [`Account::activate_feature`](crate::api::account::Account::activate_feature)
+/// (shared once across master and sub-accounts; `51773` indicates the feature
+/// is unsupported) and retry. Do not call `activate-feature` unless `54109` is
+/// returned. OKX error codes (`54109`, `54051`, etc.) are surfaced verbatim as
+/// `String`s (`PlaceOrderResult::s_code` or `RestError::Okx`).
 #[derive(Debug, Clone, Serialize)]
 pub struct PlaceOrderRequest<'a> {
     #[serde(rename = "instId")]
@@ -60,10 +67,30 @@ pub struct PlaceOrderRequest<'a> {
     reduce_only: Option<bool>,
     #[serde(rename = "tgtCcy", skip_serializing_if = "Option::is_none")]
     tgt_ccy: Option<Cow<'a, str>>,
+    /// Whether taker orders (`limit`, `market`, `fok`, `ioc`) may match against RPI liquidity.
+    ///
+    /// Defaults to `false`. Not carried over automatically on order amendment.
+    #[serde(rename = "rpiTakerAccess", skip_serializing_if = "Option::is_none")]
+    rpi_taker_access: Option<bool>,
+    /// Auto-round `OrderType::Rpi` maker order prices to satisfy RPI spacing/non-crossing rules.
+    ///
+    /// Defaults to `false`; applies only to `OrderType::Rpi` maker orders.
+    #[serde(rename = "rpiPxRound", skip_serializing_if = "Option::is_none")]
+    rpi_px_round: Option<bool>,
+    /// Quote currency used for trading (selected from `tradeQuoteCcyList` on the instrument).
+    #[serde(rename = "tradeQuoteCcy", skip_serializing_if = "Option::is_none")]
+    trade_quote_ccy: Option<Cow<'a, str>>,
 }
 
 impl<'a> PlaceOrderRequest<'a> {
     /// Create a new order request with the required fields.
+    ///
+    /// For `OrderType::Rpi` maker orders, OKX enforces server-side minimum notional thresholds
+    /// (2026-09-15: SPOT 500 / FUTURES 2000 / SWAP 5000 USD, rejected with error `54051` on breach;
+    /// batch orders validate each item independently, and errors pass through as `String`s)
+    /// and spacing rules (`rpiMinLevel` / `rpiMinPxBand`, 2026-08-11: references only the first
+    /// visible opposite-side RPI; hidden RPI orders are excluded from cross/price-level checks).
+    /// No local validation is performed here (matching `minSz` style).
     pub fn new(
         inst_id: impl Into<Cow<'a, str>>,
         td_mode: TradeMode,
@@ -84,6 +111,9 @@ impl<'a> PlaceOrderRequest<'a> {
             cl_ord_id: None,
             reduce_only: None,
             tgt_ccy: None,
+            rpi_taker_access: None,
+            rpi_px_round: None,
+            trade_quote_ccy: None,
         }
     }
 
@@ -126,6 +156,33 @@ impl<'a> PlaceOrderRequest<'a> {
     /// Set an order tag.
     pub fn tag(mut self, tag: impl Into<Cow<'a, str>>) -> Self {
         self.tag = Some(tag.into());
+        self
+    }
+
+    /// Allow taker orders (`limit`, `market`, `fok`, `ioc`) to match against RPI liquidity.
+    pub fn rpi_taker_access(mut self, rpi_taker_access: bool) -> Self {
+        self.rpi_taker_access = Some(rpi_taker_access);
+        self
+    }
+
+    /// Enable automatic server-side price rounding for `OrderType::Rpi` orders to meet spacing
+    /// and non-crossing rules.
+    ///
+    /// When `true`, prices violating spacing are rounded outward to the next level
+    /// beyond the first visible opposite-side RPI order (hidden RPI excluded;
+    /// unchanged if no visible opposite-side RPI exists).
+    pub fn rpi_px_round(mut self, rpi_px_round: bool) -> Self {
+        self.rpi_px_round = Some(rpi_px_round);
+        self
+    }
+
+    /// Set the quote currency used for trading (e.g. `"USDC"`, `"USDT"`, `"USD"`).
+    ///
+    /// Legacy Crypto-USD spot instruments have been delisted/migrated to Crypto-USDC;
+    /// use the migrated Crypto-USDC instrument (or `"USDC"`) by default, and pass
+    /// `trade_quote_ccy("USD")` explicitly if you continue trading in USD.
+    pub fn trade_quote_ccy(mut self, trade_quote_ccy: impl Into<Cow<'a, str>>) -> Self {
+        self.trade_quote_ccy = Some(trade_quote_ccy.into());
         self
     }
 }
@@ -181,10 +238,22 @@ pub struct AmendOrderRequest<'a> {
     new_sz: Option<Cow<'a, str>>,
     #[serde(rename = "newPx", skip_serializing_if = "Option::is_none")]
     new_px: Option<Cow<'a, str>>,
+    /// Whether taker orders may match against RPI liquidity (`false` if omitted on amend).
+    #[serde(rename = "rpiTakerAccess", skip_serializing_if = "Option::is_none")]
+    rpi_taker_access: Option<bool>,
+    /// Auto-round amended `OrderType::Rpi` maker prices to satisfy RPI spacing/non-crossing rules.
+    #[serde(rename = "rpiPxRound", skip_serializing_if = "Option::is_none")]
+    rpi_px_round: Option<bool>,
 }
 
 impl<'a> AmendOrderRequest<'a> {
     /// Create an amend-order request for an instrument.
+    ///
+    /// For `OrderType::Rpi` orders, OKX re-checks minimum notional thresholds (SPOT 500 /
+    /// FUTURES 2000 / SWAP 5000 USD, error `54051`) only when `newSz` is provided (amending only
+    /// `newPx` does not re-check), validates each order independently in batch amendments, passes
+    /// error codes through as raw `String`s, and enforces spacing against only the first visible
+    /// opposite-side RPI (hidden RPI excluded).
     pub fn new(inst_id: impl Into<Cow<'a, str>>) -> Self {
         Self {
             inst_id: inst_id.into(),
@@ -194,6 +263,8 @@ impl<'a> AmendOrderRequest<'a> {
             cxl_on_fail: None,
             new_sz: None,
             new_px: None,
+            rpi_taker_access: None,
+            rpi_px_round: None,
         }
     }
 
@@ -230,6 +301,21 @@ impl<'a> AmendOrderRequest<'a> {
     /// Set the new order price.
     pub fn new_price(mut self, new_px: impl Into<Cow<'a, str>>) -> Self {
         self.new_px = Some(new_px.into());
+        self
+    }
+
+    /// Re-specify taker access against RPI liquidity for this amendment (`false` if omitted).
+    pub fn rpi_taker_access(mut self, rpi_taker_access: bool) -> Self {
+        self.rpi_taker_access = Some(rpi_taker_access);
+        self
+    }
+
+    /// Enable automatic server-side price rounding for amended `OrderType::Rpi` orders.
+    ///
+    /// Rounds violating prices outward beyond the first visible opposite-side RPI
+    /// order (hidden RPI orders are excluded).
+    pub fn rpi_px_round(mut self, rpi_px_round: bool) -> Self {
+        self.rpi_px_round = Some(rpi_px_round);
         self
     }
 }

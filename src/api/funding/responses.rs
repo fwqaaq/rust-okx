@@ -423,3 +423,43 @@ pub struct PurchaseRedemptResult {
     #[serde(default)]
     pub side: String,
 }
+
+/// Deposit currently locked under the Travel Rule.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct LockedTravelRuleDeposit {
+    /// Deposit ID.
+    #[serde(default)]
+    pub dep_id: String,
+    /// On-chain transaction hash.
+    #[serde(default)]
+    pub tx_id: String,
+    /// Receiving deposit address.
+    #[serde(default)]
+    pub addr: String,
+    /// Currency code (empty string if currency lookup fails).
+    #[serde(default)]
+    pub ccy: String,
+    /// Network or chain name (empty string if chain lookup fails).
+    #[serde(default)]
+    pub chain: String,
+    /// Deposit amount.
+    #[serde(default)]
+    pub amt: NumberString,
+    /// Data generation time as a Unix-millisecond string.
+    #[serde(default)]
+    pub ts: NumberString,
+}
+
+/// Result of submitting Travel Rule originator information for a locked deposit.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UnlockTravelRuleDepositResult {
+    /// `true` if the unlock was accepted (or the deposit was already unlocked).
+    ///
+    /// Note: OKX returns an empty `data` array when unlock fails and the deposit remains locked.
+    #[serde(default)]
+    pub result: bool,
+}

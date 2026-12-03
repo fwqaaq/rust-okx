@@ -10,6 +10,17 @@ use crate::model::NumberString;
 
 /// Private `orders` channel row.
 ///
+/// # Push state behavior (`2026-08-20`)
+///
+/// - For `post_only`, `mmp_and_post_only`, and `rpi` (including deprecated `elp`)
+///   orders, failed placement omits `state: "live"` and pushes only
+///   `state: "canceled"` (`cancel_source` `"31"` or `"45"`). Do not assume every
+///   order emits `live` before `canceled` or `filled`.
+/// - Successful `state: "live"` pushes are emitted after the order enters the
+///   book (~1 ms delay).
+/// - When `rpiPxRound` auto-rounds an RPI maker order price to meet spacing rules,
+///   an initial `live` push is emitted with `amend_source = "6"` (`amend_result = "0"`).
+///
 /// OKX docs: <https://www.okx.com/docs-v5/en/#order-book-trading-trade-ws-order-channel>
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,7 +62,8 @@ pub struct OrderUpdate {
     /// Order type.
     ///
     /// Documented values: `market`, `limit`, `post_only`, `fok`, `ioc`,
-    /// `optimal_limit_ioc`, `mmp`, `mmp_and_post_only`, `op_fok`, `elp`.
+    /// `optimal_limit_ioc`, `mmp`, `mmp_and_post_only`, `op_fok`, `rpi`
+    /// (replacing legacy `elp`).
     #[serde(default)]
     pub ord_type: String,
     /// Order side: `buy` or `sell`.
@@ -117,6 +129,9 @@ pub struct OrderUpdate {
     /// Order state.
     ///
     /// Documented values: `live`, `partially_filled`, `filled`, `canceled`, `mmp_canceled`.
+    ///
+    /// Since `2026-08-20`, `post_only`, `mmp_and_post_only`, and `rpi` orders omit
+    /// `live` on failed placement and push only `canceled`.
     #[serde(default)]
     pub state: String,
     /// Leverage.
@@ -173,7 +188,8 @@ pub struct OrderUpdate {
     /// Whether this is a TP limit order: `"true"` or `"false"`.
     #[serde(default)]
     pub is_tp_limit: String,
-    /// Source that triggered the cancellation.
+    /// Source that triggered the cancellation (e.g., `"31"` post-only would take
+    /// liquidity, `"45"` RPI order price verification failed).
     #[serde(default)]
     pub cancel_source: String,
     /// Client-supplied algo order ID that triggered this order.
@@ -183,6 +199,11 @@ pub struct OrderUpdate {
     #[serde(default)]
     pub algo_id: String,
     /// Source of the last amendment.
+    ///
+    /// Documented values include `"1"` (amended by user), `"2"` (user amend with
+    /// quantity overridden for reduce-only), `"4"` (system reduce-only amend),
+    /// `"5"` (options `px`/`pxVol`/`pxUsd` anchor update), and `"6"` (price
+    /// adjusted by system to satisfy RPI maker spacing rule via `rpiPxRound`).
     #[serde(default)]
     pub amend_source: String,
     /// Result of the last amendment.
@@ -468,5 +489,38 @@ mod tests {
         assert_eq!(row.ord_id, "2510789768709120");
         assert_eq!(row.req_id, "b12344");
         assert_eq!(row.s_code, "0");
+    }
+
+    #[test]
+    fn parses_rpi_order_update_with_amend_source_6() {
+        let row: OrderUpdate = serde_json::from_str(
+            r#"{
+            "instType":"SPOT","instId":"BTC-USDT","ordId":"452197707845865473",
+            "ordType":"rpi","side":"buy","tdMode":"cash","px":"59199.9","sz":"0.01",
+            "state":"live","amendSource":"6","amendResult":"0","cancelSource":"",
+            "code":"0","msg":""
+        }"#,
+        )
+        .unwrap();
+        assert_eq!(row.ord_type, "rpi");
+        assert_eq!(row.state, "live");
+        assert_eq!(row.amend_source, "6");
+        assert_eq!(row.amend_result, "0");
+    }
+
+    #[test]
+    fn parses_failed_rpi_order_update_canceled_without_live() {
+        let row: OrderUpdate = serde_json::from_str(
+            r#"{
+            "instType":"SPOT","instId":"BTC-USDT","ordId":"452197707845865474",
+            "ordType":"rpi","side":"buy","tdMode":"cash","px":"60000","sz":"0.01",
+            "state":"canceled","cancelSource":"45","amendSource":"","amendResult":"",
+            "code":"0","msg":""
+        }"#,
+        )
+        .unwrap();
+        assert_eq!(row.ord_type, "rpi");
+        assert_eq!(row.state, "canceled");
+        assert_eq!(row.cancel_source, "45");
     }
 }

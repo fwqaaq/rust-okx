@@ -274,3 +274,23 @@ pub struct CopyTradersRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<String>,
 }
+
+/// Request to create a Signal Clone sharing link for an order.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateSignalLinkRequest {
+    /// Order ID belonging to the requesting account.
+    pub order_id: String,
+    /// Instrument ID, e.g. `BTC-USDT-SWAP` (only USDT-margined perpetuals are supported).
+    pub inst_id: String,
+}
+
+impl CreateSignalLinkRequest {
+    /// Create a Signal Clone sharing-link request for an order ID and instrument ID.
+    pub fn new(order_id: impl Into<String>, inst_id: impl Into<String>) -> Self {
+        Self {
+            order_id: order_id.into(),
+            inst_id: inst_id.into(),
+        }
+    }
+}

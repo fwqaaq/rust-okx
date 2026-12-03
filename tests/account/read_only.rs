@@ -1,4 +1,4 @@
-use crate::common::{demo_client, live_client};
+use crate::common::{demo_client, expect_ok_or_api_unavailable, live_client};
 use rust_okx::api::account::{
     AccountInstrumentsRequest, AdjustLeverageInfoRequest, BalanceRequest, BillSubtypesRequest,
     BillsRequest, FeeRatesRequest, LeverageRequest, MaxAvailableSizeRequest, PositionRiskRequest,
@@ -140,6 +140,13 @@ async fn read_only_suite(client: &OkxClient, label: &str) {
             .account()
             .get_account_instruments(&AccountInstrumentsRequest::new(InstType::Spot)),
         "account/instruments"
+    );
+
+    // API: GET /api/v5/account/liquidity-booster-budget
+    // STATUS: LIVE/ELIGIBILITY-TODO — authenticated, read-only; decode errors fail, master-key or product restrictions skip.
+    expect_ok_or_api_unavailable(
+        client.account().get_liquidity_booster_budget().await,
+        "account/liquidity-booster-budget",
     );
 }
 

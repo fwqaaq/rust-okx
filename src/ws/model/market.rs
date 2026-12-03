@@ -5,6 +5,7 @@
 use serde::Deserialize;
 
 use super::ExtraFields;
+pub use crate::api::market::RpiBookLevel;
 use crate::model::NumberString;
 
 /// Access element `index` from a JSON array, falling back to `NumberString::default()`.
@@ -275,6 +276,9 @@ pub struct CallAuctionDetailsUpdate {
 
 /// An order book push from `books`, `books5`, or tick-by-tick book channels.
 ///
+/// For `books-rpi` and `bbo-rpi-tbt`, use [`RpiOrderBookUpdate`] / [`RpiBookLevel`],
+/// because the third element in an RPI level is `nonRpiQty` rather than `liquidated_order_count`.
+///
 /// OKX docs: <https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel>
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -305,7 +309,42 @@ pub struct OrderBookUpdate {
     pub extra: ExtraFields,
 }
 
-/// A single four-value WebSocket order-book level.
+/// An RPI order book push from `books-rpi` or `bbo-rpi-tbt`.
+///
+/// Each level is a [`RpiBookLevel`] `[price, totalQty, nonRpiQty, count]`.
+/// `bbo-rpi-tbt` sends a 1-level snapshot and updates on change (~10ms) built solely
+/// from RPI orders (including hidden ones), returning `[]` for `asks` or `bids` when
+/// no RPI liquidity exists on that side.
+///
+/// OKX docs: <https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-books-rpi-channel>
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RpiOrderBookUpdate {
+    /// Ask levels sorted from best (lowest) price to worst (`[]` when no RPI orders on `bbo-rpi-tbt`).
+    #[serde(default)]
+    pub asks: Vec<RpiBookLevel>,
+    /// Bid levels sorted from best (highest) price to worst (`[]` when no RPI orders on `bbo-rpi-tbt`).
+    #[serde(default)]
+    pub bids: Vec<RpiBookLevel>,
+    /// Sequence ID of the previous message (`-1` on initial `books-rpi` snapshot; omitted/`0` on `bbo-rpi-tbt`).
+    #[serde(default)]
+    pub prev_seq_id: i64,
+    /// Sequence ID of the current message; monotonically increasing.
+    #[serde(default)]
+    pub seq_id: i64,
+    /// Order book generation time (Unix milliseconds).
+    #[serde(default)]
+    pub ts: NumberString,
+    /// Unrecognized fields retained for forward compatibility.
+    #[serde(flatten, default)]
+    pub extra: ExtraFields,
+}
+
+/// A single four-value WebSocket order-book level (non-RPI channels).
+///
+/// RPI channels (`books-rpi`, `bbo-rpi-tbt`) use [`RpiBookLevel`] instead because
+/// their third element is `nonRpiQty` rather than `liquidated_order_count`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(from = "Vec<NumberString>", rename_all = "camelCase")]
 #[non_exhaustive]
@@ -379,5 +418,23 @@ mod tests {
         assert_eq!(row.inst_family, "BTC-USD");
         assert_eq!(row.opt_type, "C");
         assert_eq!(row.fill_vol.as_str(), "0.5066007836914062");
+    }
+
+    #[test]
+    fn parses_rpi_order_book_update_and_empty_asks() {
+        let row: RpiOrderBookUpdate = serde_json::from_str(
+            r#"{"asks":[],"bids":[["67854.8","1.7","1.2","3"]],"ts":"1785310731002","prevSeqId":332042172451,"seqId":332042172452,"futureField":"ok"}"#,
+        )
+        .unwrap();
+        assert!(row.asks.is_empty());
+        assert_eq!(row.bids.len(), 1);
+        assert_eq!(row.bids[0].price.as_str(), "67854.8");
+        assert_eq!(row.bids[0].total_qty.as_str(), "1.7");
+        assert_eq!(row.bids[0].non_rpi_qty.as_str(), "1.2");
+        assert_eq!(row.bids[0].count.as_str(), "3");
+        assert_eq!(row.ts.as_str(), "1785310731002");
+        assert_eq!(row.prev_seq_id, 332042172451);
+        assert_eq!(row.seq_id, 332042172452);
+        assert_eq!(row.extra["futureField"], "ok");
     }
 }

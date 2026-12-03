@@ -165,3 +165,21 @@ impl<'a> SetAccountLevelRequest<'a> {
         }
     }
 }
+
+/// Request body for [`activate_feature`](crate::api::account::Account::activate_feature).
+///
+/// Only call `POST /api/v5/account/activate-feature` when order placement returns OKX
+/// error code `54109` (for example `feature: "1"` for USDC order book trading).
+#[derive(Debug, Clone, Serialize)]
+pub struct ActivateFeatureRequest<'a> {
+    feature: Cow<'a, str>,
+}
+
+impl<'a> ActivateFeatureRequest<'a> {
+    /// Create an account feature-activation request (e.g. `"1"` for USDC order book trading).
+    pub fn new(feature: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            feature: feature.into(),
+        }
+    }
+}

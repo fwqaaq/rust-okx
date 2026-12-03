@@ -27,3 +27,5 @@ pub(super) const EVENT_CONTRACT_MARKETS: &str = "/api/v5/public/event-contract/m
 pub(super) const BLOCK_TRADES: &str = "/api/v5/public/block-trades";
 pub(super) const ESTIMATED_SETTLEMENT_INFO: &str = "/api/v5/public/estimated-settlement-info";
 pub(super) const SETTLEMENT_HISTORY: &str = "/api/v5/public/settlement-history";
+pub(super) const DELTA_HEDGE_CURRENCIES: &str = "/api/v5/public/delta-hedge-currencies";
+pub(super) const CORPORATE_ACTIONS: &str = "/api/v5/public/corporate-actions";

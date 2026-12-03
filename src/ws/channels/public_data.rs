@@ -4,6 +4,14 @@ use crate::ws::Arg;
 
 /// Subscribe to `instruments` for one instrument type.
 ///
+/// # Incremental push behavior (`2026-09-30`)
+///
+/// OKX may switch from full snapshots to incremental pushes (for example on
+/// instrument state changes, `tickSz`/`minSz`/`maxMktSz` updates, or
+/// `expTime`/`listTime` changes) and deliver only changed instruments. Maintain
+/// a local instrument cache keyed by `instId` and upsert incoming rows rather
+/// than assuming every push contains the full instrument set.
+///
 /// OKX docs: <https://www.okx.com/docs-v5/en/#order-book-trading-public-data-ws-instruments-channel>
 pub fn instruments(inst_type: impl Into<String>) -> Arg {
     Arg::new("instruments").inst_type(inst_type)

@@ -1,4 +1,11 @@
 //! Executable audit for REST integration-test organization and API status annotations.
+//!
+//! Tracks integration-test coverage annotations (`LIVE`, `DEMO`, `TODO`) across
+//! the 14 modules listed in `ENDPOINT_SOURCES` (231 entries in
+//! `IMPLEMENTED_ENDPOINTS`, including all 20 post-`2026-06-17` catch-up
+//! endpoints). For the full implemented REST endpoint inventory (383 baseline +
+//! 20 post-`2026-06-17` = 403 endpoints) and pre-existing registry discrepancies,
+//! see `TODO.md`.
 use std::collections::{BTreeMap, BTreeSet};
 
 const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
@@ -37,8 +44,10 @@ const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
     ("POST", "/api/v5/copytrading/first-copy-settings"),
     ("POST", "/api/v5/copytrading/set-instruments"),
     ("POST", "/api/v5/copytrading/stop-copy-trading"),
+    ("POST", "/api/v5/copytrade/create-sgl-link"),
     ("GET", "/api/v5/account/account-position-risk"),
     ("GET", "/api/v5/account/adjust-leverage-info"),
+    ("GET", "/api/v5/account/auto-earn-info"),
     ("GET", "/api/v5/account/balance"),
     ("GET", "/api/v5/account/bills"),
     ("GET", "/api/v5/account/bills-archive"),
@@ -50,6 +59,7 @@ const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
     ("GET", "/api/v5/account/interest-limits"),
     ("GET", "/api/v5/account/interest-rate"),
     ("GET", "/api/v5/account/leverage-info"),
+    ("GET", "/api/v5/account/liquidity-booster-budget"),
     ("GET", "/api/v5/account/max-avail-size"),
     ("GET", "/api/v5/account/max-loan"),
     ("GET", "/api/v5/account/max-size"),
@@ -77,6 +87,7 @@ const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
     ("GET", "/api/v5/asset/deposit-withdraw-status"),
     ("GET", "/api/v5/asset/non-tradable-assets"),
     ("GET", "/api/v5/asset/transfer-state"),
+    ("GET", "/api/v5/asset/travel-rule/get-locked"),
     ("GET", "/api/v5/asset/withdrawal-history"),
     ("GET", "/api/v5/finance/flexible-loan/borrow-currencies"),
     ("GET", "/api/v5/finance/flexible-loan/collateral-assets"),
@@ -111,6 +122,7 @@ const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
     ("GET", "/api/v5/market/block-ticker"),
     ("GET", "/api/v5/market/block-tickers"),
     ("GET", "/api/v5/market/books"),
+    ("GET", "/api/v5/market/books-rpi"),
     ("GET", "/api/v5/market/candles"),
     ("GET", "/api/v5/market/exchange-rate"),
     ("GET", "/api/v5/market/history-candles"),
@@ -125,8 +137,10 @@ const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
     ("GET", "/api/v5/market/tickers"),
     ("GET", "/api/v5/market/trades"),
     ("GET", "/api/v5/public/convert-contract-coin"),
+    ("GET", "/api/v5/public/corporate-actions"),
     ("GET", "/api/v5/public/block-trades"),
     ("GET", "/api/v5/public/delivery-exercise-history"),
+    ("GET", "/api/v5/public/delta-hedge-currencies"),
     ("GET", "/api/v5/public/discount-rate-interest-free-quota"),
     ("GET", "/api/v5/public/estimated-price"),
     ("GET", "/api/v5/public/estimated-settlement-info"),
@@ -169,6 +183,7 @@ const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
     ("GET", "/api/v5/trade/orders-history"),
     ("GET", "/api/v5/trade/orders-history-archive"),
     ("GET", "/api/v5/trade/orders-pending"),
+    ("POST", "/api/v5/account/activate-feature"),
     ("POST", "/api/v5/account/activate-option"),
     ("POST", "/api/v5/account/account-level-switch-preset"),
     ("POST", "/api/v5/account/bills-history-archive"),
@@ -195,6 +210,7 @@ const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
     ("POST", "/api/v5/asset/convert/estimate-quote"),
     ("POST", "/api/v5/asset/convert/trade"),
     ("POST", "/api/v5/asset/transfer"),
+    ("POST", "/api/v5/asset/travel-rule/unlock"),
     ("POST", "/api/v5/asset/withdrawal"),
     ("POST", "/api/v5/asset/withdrawal-lightning"),
     ("POST", "/api/v5/finance/flexible-loan/adjust-collateral"),
@@ -225,6 +241,20 @@ const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
     ("POST", "/api/v5/trade/order"),
     ("POST", "/api/v5/trade/order-algo"),
     ("POST", "/api/v5/trade/order-precheck"),
+    ("GET", "/api/v5/users/glp/historicalperformance"),
+    ("GET", "/api/v5/users/glp/todayperformance"),
+    ("GET", "/api/v5/users/glp/v2/overview"),
+    ("GET", "/api/v5/users/glp/v2/details"),
+    ("GET", "/api/v5/users/glp/v2/history/performance"),
+    ("GET", "/api/v5/users/glp-c/instruments"),
+    ("POST", "/api/v5/users/glp-c/enroll-instruments"),
+    ("GET", "/api/v5/users/glp-c/enroll/stats"),
+    ("GET", "/api/v5/users/glp-c/quote-assessment/minute"),
+    (
+        "GET",
+        "/api/v5/users/glp-c/quote-assessment/hour/instrument",
+    ),
+    ("GET", "/api/v5/users/glp-c/quote-assessment/hour/summary"),
 ];
 
 const ENDPOINT_SOURCES: &[&str] = &[
@@ -234,6 +264,7 @@ const ENDPOINT_SOURCES: &[&str] = &[
     include_str!("../src/api/finance/endpoints.rs"),
     include_str!("../src/api/fiat/endpoints.rs"),
     include_str!("../src/api/funding/endpoints.rs"),
+    include_str!("../src/api/glp/endpoints.rs"),
     include_str!("../src/api/market/endpoints.rs"),
     include_str!("../src/api/public_data/endpoints.rs"),
     include_str!("../src/api/status/endpoints.rs"),
@@ -256,6 +287,7 @@ const TEST_SOURCES: &[(&str, &str)] = &[
     ("fiat.rs", include_str!("fiat.rs")),
     ("funding/read_only.rs", include_str!("funding/read_only.rs")),
     ("funding/todo.rs", include_str!("funding/todo.rs")),
+    ("glp_todo.rs", include_str!("glp_todo.rs")),
     ("market/core.rs", include_str!("market/core.rs")),
     (
         "market/derivatives.rs",

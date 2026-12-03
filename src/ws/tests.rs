@@ -1,13 +1,15 @@
 use serde::Serialize;
 
 use crate::Error;
-use crate::api::trade::{CancelOrderRequest, PlaceOrderRequest};
+use crate::api::trade::{AmendOrderRequest, CancelOrderRequest, PlaceOrderRequest};
 use crate::model::{OrderSide, OrderType, TradeMode};
 use crate::signing;
 use crate::ws::channels;
 use crate::ws::client::login_payload;
 use crate::ws::event::parse_text_event;
-use crate::ws::model::{AccountUpdate, AdvancedAlgoOrderUpdate, AlgoOrderUpdate, StatusUpdate};
+use crate::ws::model::{
+    AccountUpdate, AdvancedAlgoOrderUpdate, AlgoOrderUpdate, RpiOrderBookUpdate, StatusUpdate,
+};
 use crate::ws::ops::operation_payload_with_expiry;
 use crate::ws::request::{
     AmendSpreadOrderRequest, CancelSpreadOrderRequest, MassCancelRequest,
@@ -115,6 +117,14 @@ fn channel_helpers_build_expected_args() {
         spread.extra.get("sprdId").map(String::as_str),
         Some("BTC-USDT_BTC-USDT-SWAP")
     );
+
+    let books_rpi = channels::market::books_rpi("BTC-USDT-SWAP");
+    assert_eq!(books_rpi.channel, "books-rpi");
+    assert_eq!(books_rpi.inst_id.as_deref(), Some("BTC-USDT-SWAP"));
+
+    let bbo_rpi = channels::market::bbo_rpi_tbt("BTC-USDT-SWAP");
+    assert_eq!(bbo_rpi.channel, "bbo-rpi-tbt");
+    assert_eq!(bbo_rpi.inst_id.as_deref(), Some("BTC-USDT-SWAP"));
 }
 
 #[test]
@@ -281,6 +291,39 @@ fn operation_payload_serializes_trade_requests() {
     let value: serde_json::Value = serde_json::from_str(&payload).unwrap();
     assert_eq!(value["op"], "cancel-order");
     assert_eq!(value["args"][0]["ordId"], "ord-1");
+}
+
+#[test]
+fn operation_payload_serializes_trade_rpi_args() {
+    let place = PlaceOrderRequest::new(
+        "BTC-USDT",
+        TradeMode::Cash,
+        OrderSide::Buy,
+        OrderType::Rpi,
+        "0.01",
+    )
+    .price("59200")
+    .rpi_taker_access(true)
+    .rpi_px_round(true)
+    .trade_quote_ccy("USDC");
+    let payload = operation_payload("10", "order", std::slice::from_ref(&place)).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&payload).unwrap();
+    assert_eq!(value["op"], "order");
+    assert_eq!(value["args"][0]["ordType"], "rpi");
+    assert_eq!(value["args"][0]["rpiTakerAccess"], true);
+    assert_eq!(value["args"][0]["rpiPxRound"], true);
+    assert_eq!(value["args"][0]["tradeQuoteCcy"], "USDC");
+
+    let amend = AmendOrderRequest::new("BTC-USDT")
+        .order_id("ord-1")
+        .new_size("0.02")
+        .rpi_taker_access(false)
+        .rpi_px_round(true);
+    let payload = operation_payload("11", "amend-order", std::slice::from_ref(&amend)).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&payload).unwrap();
+    assert_eq!(value["op"], "amend-order");
+    assert_eq!(value["args"][0]["rpiTakerAccess"], false);
+    assert_eq!(value["args"][0]["rpiPxRound"], true);
 }
 
 #[test]
@@ -531,6 +574,128 @@ fn parse_status_push() {
     assert_eq!(row.maint_type, "1");
     assert_eq!(row.env, "1");
     assert_eq!(row.ts.as_str(), "1672826038470");
+}
+
+#[test]
+fn parse_books_rpi_and_bbo_rpi_tbt_push() {
+    let snapshot_json = r#"{
+        "arg": {"channel": "books-rpi", "instId": "BTC-USDT-SWAP"},
+        "action": "snapshot",
+        "data": [{
+            "asks": [["67855.2", "0.5", "0.5", "1"]],
+            "bids": [["67854.8", "1.7", "1.2", "3"]],
+            "ts": "1785310731002",
+            "prevSeqId": -1,
+            "seqId": 332042172452
+        }]
+    }"#;
+
+    let event = parse_text_event(snapshot_json).unwrap().unwrap();
+    let WsEvent::Push(push) = event else {
+        panic!("expected Push, got {:?}", event);
+    };
+    assert_eq!(push.arg.channel, "books-rpi");
+    assert_eq!(push.arg.inst_id.as_deref(), Some("BTC-USDT-SWAP"));
+    assert_eq!(push.action.as_deref(), Some("snapshot"));
+
+    let rows: Vec<RpiOrderBookUpdate> = push.parse().unwrap();
+    assert_eq!(rows.len(), 1);
+    let row = &rows[0];
+    assert_eq!(row.asks[0].price.as_str(), "67855.2");
+    assert_eq!(row.asks[0].total_qty.as_str(), "0.5");
+    assert_eq!(row.asks[0].non_rpi_qty.as_str(), "0.5");
+    assert_eq!(row.asks[0].count.as_str(), "1");
+    assert_eq!(row.bids[0].non_rpi_qty.as_str(), "1.2");
+    assert_eq!(row.prev_seq_id, -1);
+    assert_eq!(row.seq_id, 332042172452);
+    assert_eq!(row.ts.as_str(), "1785310731002");
+
+    let bbo_json = r#"{
+        "arg": {"channel": "bbo-rpi-tbt", "instId": "BTC-USDT-SWAP"},
+        "data": [{
+            "asks": [],
+            "bids": [["67854.8", "0.5", "0", "1"]],
+            "ts": "1728000000000",
+            "seqId": 332042172453
+        }]
+    }"#;
+
+    let bbo_event = parse_text_event(bbo_json).unwrap().unwrap();
+    let WsEvent::Push(bbo_push) = bbo_event else {
+        panic!("expected Push, got {:?}", bbo_event);
+    };
+    assert_eq!(bbo_push.arg.channel, "bbo-rpi-tbt");
+
+    let bbo_rows: Vec<RpiOrderBookUpdate> = bbo_push.parse().unwrap();
+    assert_eq!(bbo_rows.len(), 1);
+    assert!(bbo_rows[0].asks.is_empty());
+    assert_eq!(bbo_rows[0].bids[0].price.as_str(), "67854.8");
+    assert_eq!(bbo_rows[0].bids[0].total_qty.as_str(), "0.5");
+    assert_eq!(bbo_rows[0].bids[0].non_rpi_qty.as_str(), "0");
+    assert_eq!(bbo_rows[0].bids[0].count.as_str(), "1");
+    assert_eq!(bbo_rows[0].prev_seq_id, 0);
+    assert_eq!(bbo_rows[0].seq_id, 332042172453);
+    assert_eq!(bbo_rows[0].ts.as_str(), "1728000000000");
+}
+
+#[test]
+fn parse_orders_push_amend_source_6_and_canceled_without_live() {
+    let live_adjusted = r#"{
+        "arg": {"channel": "orders", "instType": "SPOT", "uid": "77982378738415879"},
+        "data": [{
+            "instType": "SPOT",
+            "instId": "BTC-USDT",
+            "ordId": "452197707845865473",
+            "ordType": "rpi",
+            "side": "buy",
+            "tdMode": "cash",
+            "px": "59199.9",
+            "sz": "0.01",
+            "state": "live",
+            "amendSource": "6",
+            "amendResult": "0",
+            "cancelSource": "",
+            "code": "0",
+            "msg": ""
+        }]
+    }"#;
+    let event = parse_text_event(live_adjusted).unwrap().unwrap();
+    let WsEvent::Push(push) = event else {
+        panic!("expected Push, got {:?}", event);
+    };
+    let rows: Vec<crate::ws::model::OrderUpdate> = push.parse().unwrap();
+    assert_eq!(rows[0].ord_type, "rpi");
+    assert_eq!(rows[0].state, "live");
+    assert_eq!(rows[0].amend_source, "6");
+    assert_eq!(rows[0].amend_result, "0");
+
+    let canceled_direct = r#"{
+        "arg": {"channel": "orders", "instType": "SPOT", "uid": "77982378738415879"},
+        "data": [{
+            "instType": "SPOT",
+            "instId": "BTC-USDT",
+            "ordId": "452197707845865474",
+            "ordType": "post_only",
+            "side": "buy",
+            "tdMode": "cash",
+            "px": "60000",
+            "sz": "0.01",
+            "state": "canceled",
+            "cancelSource": "31",
+            "amendSource": "",
+            "amendResult": "",
+            "code": "0",
+            "msg": ""
+        }]
+    }"#;
+    let event = parse_text_event(canceled_direct).unwrap().unwrap();
+    let WsEvent::Push(push) = event else {
+        panic!("expected Push, got {:?}", event);
+    };
+    let rows: Vec<crate::ws::model::OrderUpdate> = push.parse().unwrap();
+    assert_eq!(rows[0].ord_type, "post_only");
+    assert_eq!(rows[0].state, "canceled");
+    assert_eq!(rows[0].cancel_source, "31");
 }
 
 fn operation_payload<A: Serialize>(

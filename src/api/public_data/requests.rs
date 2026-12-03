@@ -302,7 +302,9 @@ impl<'a> PositionTiersRequest<'a> {
     }
 }
 
-/// Query parameters for insurance fund snapshots.
+/// Query parameters for security-fund (formerly insurance-fund) snapshots.
+///
+/// OKX retains only the last 30 days of records.
 #[derive(Debug, Clone, Serialize)]
 pub struct InsuranceFundRequest<'a> {
     #[serde(rename = "instType")]
@@ -324,7 +326,7 @@ pub struct InsuranceFundRequest<'a> {
 }
 
 impl<'a> InsuranceFundRequest<'a> {
-    /// Create an insurance fund query.
+    /// Create a security-fund query.
     pub fn new(inst_type: InstType) -> Self {
         Self {
             inst_type,
@@ -338,13 +340,20 @@ impl<'a> InsuranceFundRequest<'a> {
         }
     }
 
-    /// Set the OKX fund type filter.
+    /// Set the OKX fund type filter (`liquidation_balance_deposit`, `bankruptcy_loss`, or `rebalance`).
+    ///
+    /// OKX retired `platform_revenue` and ADL types in the 2026-12-01 security-fund rework.
     pub fn fund_type(mut self, fund_type: impl Into<Cow<'a, str>>) -> Self {
         self.fund_type = Some(fund_type.into());
         self
     }
 
-    /// Set the underlying filter.
+    /// Set the underlying (`uly`) filter.
+    ///
+    /// Retained for compatibility alongside `inst_family`: OKX's updated request-parameter
+    /// table omits `uly`, while request examples and compatibility notes still reference it.
+    /// Required for `FUTURES`, `SWAP`, and `OPTION` if `inst_family` is omitted; OKX
+    /// prioritizes `instFamily` when both are supplied.
     pub fn underlying(mut self, underlying: impl Into<Cow<'a, str>>) -> Self {
         self.underlying = Some(underlying.into());
         self
@@ -374,7 +383,10 @@ impl<'a> InsuranceFundRequest<'a> {
         self
     }
 
-    /// Set the instrument family filter.
+    /// Set the instrument family (`instFamily`) filter.
+    ///
+    /// Required for `FUTURES`, `SWAP`, and `OPTION` unless `underlying` is supplied; OKX
+    /// prioritizes `instFamily` when both are provided.
     pub fn inst_family(mut self, inst_family: impl Into<Cow<'a, str>>) -> Self {
         self.inst_family = Some(inst_family.into());
         self

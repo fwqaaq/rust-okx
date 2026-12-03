@@ -16,3 +16,5 @@ pub(crate) const WITHDRAWAL_HISTORY: &str = "/api/v5/asset/withdrawal-history";
 pub(crate) const DEPOSIT_WITHDRAW_STATUS: &str = "/api/v5/asset/deposit-withdraw-status";
 pub(crate) const EXCHANGE_LIST: &str = "/api/v5/asset/exchange-list";
 pub(crate) const MONTHLY_STATEMENT: &str = "/api/v5/asset/monthly-statement";
+pub(crate) const TRAVEL_RULE_GET_LOCKED: &str = "/api/v5/asset/travel-rule/get-locked";
+pub(crate) const TRAVEL_RULE_UNLOCK: &str = "/api/v5/asset/travel-rule/unlock";

@@ -36,6 +36,46 @@ async fn get_instruments_builds_request_and_parses() {
     assert_eq!(instruments[0].inst_id, "BTC-USDT");
     assert_eq!(instruments[0].base_ccy, "BTC");
     assert_eq!(instruments[0].tick_sz.as_str(), "0.1");
+    assert_eq!(instruments[0].trade_quote_ccy_list, vec!["USDT"]);
+    assert!(instruments[0].rpi_min_level.is_empty());
+    assert!(instruments[0].rpi_min_px_band.is_empty());
+
+    let req = mock.captured();
+    assert_eq!(req.method, http::Method::GET);
+    assert!(
+        req.uri
+            .ends_with("/api/v5/public/instruments?instType=SPOT")
+    );
+    assert!(!req.is_signed(), "public endpoint must not be signed");
+}
+
+#[tokio::test]
+async fn get_instruments_parses_rpi_and_trade_quote_ccy_fields() {
+    let body = r#"{"code":"0","msg":"","data":[{
+        "instType":"SPOT","instId":"BTC-USDT","baseCcy":"BTC","quoteCcy":"USDT",
+        "lotSz":"0.00000001","tickSz":"0.1","minSz":"0.00001","state":"live",
+        "rpiMinLevel":"4","rpiMinPxBand":"20","tradeQuoteCcyList":["USDT","USDC"]
+    },{
+        "instType":"SWAP","instId":"BTC-USDT-SWAP","uly":"BTC-USD","instFamily":"BTC-USD",
+        "settleCcy":"USDT","lotSz":"1","tickSz":"0.1","minSz":"1","state":"live",
+        "tradeQuoteCcyList":""
+    }]}"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+
+    let instruments = client
+        .public_data()
+        .get_instruments(&InstrumentsRequest::new(InstType::Spot))
+        .await
+        .unwrap();
+
+    assert_eq!(instruments.len(), 2);
+    assert_eq!(instruments[0].rpi_min_level.as_str(), "4");
+    assert_eq!(instruments[0].rpi_min_px_band.as_str(), "20");
+    assert_eq!(instruments[0].trade_quote_ccy_list, vec!["USDT", "USDC"]);
+    assert!(instruments[1].rpi_min_level.is_empty());
+    assert!(instruments[1].rpi_min_px_band.is_empty());
+    assert!(instruments[1].trade_quote_ccy_list.is_empty());
 
     let req = mock.captured();
     assert_eq!(req.method, http::Method::GET);
@@ -229,12 +269,23 @@ async fn get_underlying_queries_inst_type() {
 
 #[tokio::test]
 async fn get_insurance_fund_uses_builder_query() {
-    let body = r#"{"code":"0","msg":"","data":[
-            {"instType":"SWAP","type":"regular_update","ccy":"USDT","amt":"100","ts":"1597026383085"}]}"#;
+    let body = r#"{"code":"0","msg":"","data":[{
+        "total":"1234567.89",
+        "instFamily":"BTC-USDT",
+        "instType":"SWAP",
+        "details":[{
+            "balance":"500000.00",
+            "amt":"150.58",
+            "ccy":"USDT",
+            "type":"liquidation_balance_deposit",
+            "ts":"1597026383085"
+        }]
+    }]}"#;
     let mock = MockTransport::new(body);
     let client = OkxClient::with_transport(mock.clone()).build();
     let request = super::InsuranceFundRequest::new(InstType::Swap)
-        .fund_type("regular_update")
+        .fund_type("liquidation_balance_deposit")
+        .inst_family("BTC-USDT")
         .currency("USDT");
 
     let rows = client
@@ -242,12 +293,21 @@ async fn get_insurance_fund_uses_builder_query() {
         .get_insurance_fund(&request)
         .await
         .unwrap();
-    assert_eq!(rows[0].amt.as_str(), "100");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].total.as_str(), "1234567.89");
+    assert_eq!(rows[0].inst_family, "BTC-USDT");
+    assert_eq!(rows[0].inst_type, "SWAP");
+    assert_eq!(rows[0].details.len(), 1);
+    assert_eq!(rows[0].details[0].balance.as_str(), "500000.00");
+    assert_eq!(rows[0].details[0].amt.as_str(), "150.58");
+    assert_eq!(rows[0].details[0].ccy, "USDT");
+    assert_eq!(rows[0].details[0].fund_type, "liquidation_balance_deposit");
+    assert_eq!(rows[0].details[0].ts.as_str(), "1597026383085");
 
     let req = mock.captured();
     assert_eq!(
         req.query(),
-        Some("instType=SWAP&type=regular_update&ccy=USDT")
+        Some("instType=SWAP&type=liquidation_balance_deposit&ccy=USDT&instFamily=BTC-USDT")
     );
     assert!(!req.is_signed());
 }
@@ -691,4 +751,500 @@ async fn get_settlement_history_parses_nested_details() {
     let req = mock.captured();
     assert_eq!(req.query(), Some("instFamily=XRP-USD&limit=100"));
     assert!(!req.is_signed());
+}
+
+#[tokio::test]
+async fn get_insurance_fund_parses_rebalance_details_and_filters() {
+    let body = r#"{"code":"0","msg":"","data":[{
+        "total":"987654.32",
+        "instFamily":"BTC-USD",
+        "instType":"FUTURES",
+        "details":[
+            {
+                "balance":"12.5",
+                "amt":"-1.25",
+                "ccy":"BTC",
+                "type":"rebalance",
+                "ts":"1764547200000"
+            },
+            {
+                "balance":"13.75",
+                "amt":"-0.5",
+                "ccy":"BTC",
+                "type":"bankruptcy_loss",
+                "ts":"1764460800000"
+            }
+        ]
+    }]}"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+    let request = super::InsuranceFundRequest::new(InstType::Futures)
+        .fund_type("rebalance")
+        .underlying("BTC-USD")
+        .limit(10);
+
+    let rows = client
+        .public_data()
+        .get_insurance_fund(&request)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].total.as_str(), "987654.32");
+    assert_eq!(rows[0].inst_family, "BTC-USD");
+    assert_eq!(rows[0].inst_type, "FUTURES");
+    assert_eq!(rows[0].details.len(), 2);
+    assert_eq!(rows[0].details[0].fund_type, "rebalance");
+    assert_eq!(rows[0].details[0].amt.as_str(), "-1.25");
+    assert_eq!(rows[0].details[0].balance.as_str(), "12.5");
+    assert_eq!(rows[0].details[0].ccy, "BTC");
+    assert_eq!(rows[0].details[0].ts.as_str(), "1764547200000");
+    assert_eq!(rows[0].details[1].fund_type, "bankruptcy_loss");
+    assert_eq!(rows[0].details[1].amt.as_str(), "-0.5");
+    assert_eq!(rows[0].details[1].balance.as_str(), "13.75");
+    assert_eq!(rows[0].details[1].ccy, "BTC");
+    assert_eq!(rows[0].details[1].ts.as_str(), "1764460800000");
+
+    let req = mock.captured();
+    assert_eq!(
+        req.query(),
+        Some("instType=FUTURES&type=rebalance&uly=BTC-USD&limit=10")
+    );
+    assert!(!req.is_signed());
+}
+
+#[tokio::test]
+async fn get_insurance_fund_handles_empty_details() {
+    let body = r#"{"code":"0","msg":"","data":[{
+        "total":"0",
+        "instFamily":"ETH-USD",
+        "instType":"OPTION",
+        "details":[]
+    }]}"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+    let request = super::InsuranceFundRequest::new(InstType::Option).inst_family("ETH-USD");
+
+    let rows = client
+        .public_data()
+        .get_insurance_fund(&request)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].total.as_str(), "0");
+    assert_eq!(rows[0].inst_family, "ETH-USD");
+    assert_eq!(rows[0].inst_type, "OPTION");
+    assert!(rows[0].details.is_empty());
+
+    let req = mock.captured();
+    assert_eq!(req.query(), Some("instType=OPTION&instFamily=ETH-USD"));
+    assert!(!req.is_signed());
+}
+
+#[test]
+fn insurance_fund_empty_string_or_omitted_details_deserializes_empty() {
+    let empty_str: super::InsuranceFund = serde_json::from_str(
+        r#"{"total":"100","instFamily":"BTC-USDT","instType":"SWAP","details":""}"#,
+    )
+    .expect("empty string details should deserialize as empty vec");
+    assert!(empty_str.details.is_empty());
+
+    let omitted: super::InsuranceFund =
+        serde_json::from_str(r#"{"total":"100","instFamily":"BTC-USDT","instType":"SWAP"}"#)
+            .expect("omitted details should deserialize as empty vec");
+    assert!(omitted.details.is_empty());
+
+    let null_details: super::InsuranceFund = serde_json::from_str(
+        r#"{"total":"100","instFamily":"BTC-USDT","instType":"SWAP","details":null}"#,
+    )
+    .expect("null details should deserialize as empty vec");
+    assert!(null_details.details.is_empty());
+}
+
+#[tokio::test]
+async fn get_delta_hedge_currencies_full_mapping_omits_query() {
+    let body = r#"{"code":"0","msg":"","data":[
+        {"ccy":"ETH","hedgeCcy":["BETH"]},
+        {"ccy":"XAU","hedgeCcy":["XAUT"]},
+        {"ccy":"AAPL","hedgeCcy":["XAAPL"]}
+    ]}"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+
+    let rows = client
+        .public_data()
+        .get_delta_hedge_currencies(&super::DeltaHedgeCurrenciesRequest::new())
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0].ccy, "ETH");
+    assert_eq!(rows[0].hedge_ccy, vec!["BETH"]);
+    assert_eq!(rows[1].ccy, "XAU");
+    assert_eq!(rows[1].hedge_ccy, vec!["XAUT"]);
+    assert_eq!(rows[2].ccy, "AAPL");
+    assert_eq!(rows[2].hedge_ccy, vec!["XAAPL"]);
+
+    let req = mock.captured();
+    assert_eq!(req.query(), None);
+    assert!(req.uri.ends_with("/api/v5/public/delta-hedge-currencies"));
+    assert!(!req.is_signed());
+}
+
+#[tokio::test]
+async fn get_delta_hedge_currencies_filters_by_ccy() {
+    let body = r#"{"code":"0","msg":"","data":[{"ccy":"ETH","hedgeCcy":["BETH"]}]}"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+    let request = super::DeltaHedgeCurrenciesRequest::new().ccy("ETH");
+
+    let rows = client
+        .public_data()
+        .get_delta_hedge_currencies(&request)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].ccy, "ETH");
+    assert_eq!(rows[0].hedge_ccy, vec!["BETH"]);
+
+    let req = mock.captured();
+    assert_eq!(req.query(), Some("ccy=ETH"));
+    assert!(!req.is_signed());
+}
+
+#[test]
+fn delta_hedge_currency_handles_empty_or_null_hedge_ccy() {
+    let empty: super::DeltaHedgeCurrency =
+        serde_json::from_str(r#"{"ccy":"ETH","hedgeCcy":""}"#).unwrap();
+    assert!(empty.hedge_ccy.is_empty());
+
+    let null: super::DeltaHedgeCurrency =
+        serde_json::from_str(r#"{"ccy":"ETH","hedgeCcy":null}"#).unwrap();
+    assert!(null.hedge_ccy.is_empty());
+}
+
+#[tokio::test]
+async fn get_corporate_actions_parses_live_object_shape_and_queries() {
+    let body = r#"{
+        "code":"0",
+        "data":{
+            "dataStatus":"SUCCESS",
+            "dataAsOf":"2026-12-03T04:30:04.969Z",
+            "nextAfter":"djF8MTc5NjM0NjAwMDAwMHw2MmEwODNmYmIyOGVmODc1MzMxNDNkNDYxMjIyNWI5N3xlMTk5OTU1YWUxOTkyNzFm",
+            "events":[
+                {
+                    "caEventId":"960ee26adcd1a7dd599543683a9346e4",
+                    "eventVersion":2,
+                    "underlying":"AAPL",
+                    "bbGlobalId":"BBG000B9XRY4",
+                    "exchange":"XNAS",
+                    "actionType":"CASH_DIVIDEND",
+                    "caClass":"DIVIDEND",
+                    "dividendSize":"SMALL",
+                    "cashDividend":{"cashDividend":"USD 0.27 / share"},
+                    "status":"SCHEDULED",
+                    "plannedCutoverAt":"2026-11-12T01:00:00Z",
+                    "instruments":[
+                        {"instId":"AAPL-USD_UM_XPERP-310613","state":"live"},
+                        {"instId":"AAPL-USDT-SWAP","state":"live"}
+                    ]
+                }
+            ]
+        },
+        "msg":""
+    }"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+    let request = super::CorporateActionsRequest::new()
+        .ticker("AAPL")
+        .limit("2")
+        .after("cursor1");
+
+    let res = client
+        .public_data()
+        .get_corporate_actions(&request)
+        .await
+        .unwrap();
+    assert_eq!(res.data_status, "SUCCESS");
+    assert_eq!(res.data_as_of, "2026-12-03T04:30:04.969Z");
+    assert_eq!(
+        res.next_after.as_deref(),
+        Some(
+            "djF8MTc5NjM0NjAwMDAwMHw2MmEwODNmYmIyOGVmODc1MzMxNDNkNDYxMjIyNWI5N3xlMTk5OTU1YWUxOTkyNzFm"
+        )
+    );
+    assert_eq!(res.events.len(), 1);
+    let ev = &res.events[0];
+    assert_eq!(ev.ca_event_id, "960ee26adcd1a7dd599543683a9346e4");
+    assert_eq!(ev.event_version, 2);
+    assert_eq!(ev.underlying, "AAPL");
+    assert_eq!(ev.bb_global_id, "BBG000B9XRY4");
+    assert_eq!(ev.exchange, "XNAS");
+    assert_eq!(ev.action_type, "CASH_DIVIDEND");
+    assert_eq!(ev.ca_class, "DIVIDEND");
+    assert_eq!(ev.dividend_size, "SMALL");
+    assert_eq!(
+        ev.cash_dividend
+            .as_ref()
+            .expect("cashDividend")
+            .cash_dividend,
+        "USD 0.27 / share"
+    );
+    assert_eq!(ev.status, "SCHEDULED");
+    assert_eq!(ev.planned_cutover_at, "2026-11-12T01:00:00Z");
+    assert_eq!(ev.instruments.len(), 2);
+    assert_eq!(ev.instruments[1].inst_id, "AAPL-USDT-SWAP");
+    assert_eq!(ev.instruments[1].state, "live");
+
+    let req = mock.captured();
+    assert_eq!(req.query(), Some("ticker=AAPL&limit=2&after=cursor1"));
+    assert!(
+        req.uri
+            .ends_with("/api/v5/public/corporate-actions?ticker=AAPL&limit=2&after=cursor1")
+    );
+    assert!(!req.is_signed());
+}
+
+#[tokio::test]
+async fn get_corporate_actions_parses_docs_array_shape_and_split_fields() {
+    let body = r#"{
+        "code":"0",
+        "msg":"",
+        "data":[
+            {
+                "caEventId":"CA20261112AAPL001",
+                "eventVersion":1,
+                "underlying":"AAPL",
+                "bbGlobalId":"BBG000B9XRY4",
+                "exchange":"XNAS",
+                "actionType":"CASH_DIVIDEND",
+                "caClass":"DIVIDEND",
+                "dividendSize":"MEDIUM",
+                "cashDividend":{
+                    "gross":"0.25",
+                    "net":"0.2125",
+                    "ccy":"USD",
+                    "exDate":"1763164800000",
+                    "recordDate":"1763251200000",
+                    "paymentDate":"1763596800000"
+                },
+                "ratioFrom":"",
+                "ratioTo":"",
+                "status":"UPCOMING",
+                "cutoverTime":"1762992000000",
+                "instruments":[{"instId":"AAPL-USDT-SWAP","state":"live"}]
+            },
+            {
+                "caEventId":"CA20261115NVDA002",
+                "eventVersion":3,
+                "underlying":"NVDA",
+                "bbGlobalId":"BBG000BBJQM0",
+                "exchange":"XNAS",
+                "actionType":"STOCK_SPLIT",
+                "caClass":"SPLIT",
+                "dividendSize":"",
+                "cashDividend":null,
+                "ratioFrom":"1",
+                "ratioTo":"10",
+                "status":"COMPLETED",
+                "cutoverTime":"1763300000000",
+                "instruments":[{"instId":"NVDA-USDT-SWAP","state":"rebase"}]
+            }
+        ]
+    }"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+    let request = super::CorporateActionsRequest::new()
+        .inst_id("AAPL-USDT-SWAP")
+        .before("CA999");
+
+    let res = client
+        .public_data()
+        .get_corporate_actions(&request)
+        .await
+        .unwrap();
+    assert!(res.data_status.is_empty());
+    assert!(res.next_after.is_none());
+    assert_eq!(res.events.len(), 2);
+
+    let div = res.events[0].cash_dividend.as_ref().expect("cashDividend");
+    assert_eq!(div.gross.as_str(), "0.25");
+    assert_eq!(div.net.as_str(), "0.2125");
+    assert_eq!(div.ccy, "USD");
+    assert_eq!(div.ex_date.as_str(), "1763164800000");
+    assert_eq!(div.record_date.as_str(), "1763251200000");
+    assert_eq!(div.payment_date.as_str(), "1763596800000");
+    assert_eq!(res.events[0].cutover_time.as_str(), "1762992000000");
+
+    assert_eq!(res.events[1].action_type, "STOCK_SPLIT");
+    assert!(res.events[1].cash_dividend.is_none());
+    assert_eq!(res.events[1].ratio_from.as_str(), "1");
+    assert_eq!(res.events[1].ratio_to.as_str(), "10");
+    assert_eq!(res.events[1].instruments[0].state, "rebase");
+
+    let req = mock.captured();
+    assert_eq!(req.query(), Some("instId=AAPL-USDT-SWAP&before=CA999"));
+    assert!(!req.is_signed());
+}
+
+#[test]
+fn corporate_actions_handles_empty_object_and_empty_array() {
+    let empty_obj: super::CorporateActions = serde_json::from_str(
+        r#"{"dataStatus":"SUCCESS","dataAsOf":"2026-12-03T04:31:08.596Z","nextAfter":null,"events":[]}"#,
+    )
+    .unwrap();
+    assert_eq!(empty_obj.data_status, "SUCCESS");
+    assert!(empty_obj.next_after.is_none());
+    assert!(empty_obj.events.is_empty());
+
+    let empty_arr: super::CorporateActions = serde_json::from_str("[]").unwrap();
+    assert!(empty_arr.events.is_empty());
+    assert!(empty_arr.next_after.is_none());
+}
+
+#[tokio::test]
+async fn get_corporate_actions_parses_wrapped_live_array_shape_and_string_cash_dividend() {
+    let body = r#"{
+        "code":"0",
+        "data":[
+            {
+                "dataStatus":"SUCCESS",
+                "dataAsOf":"2026-12-03T08:08:59.002Z",
+                "nextAfter":"djF8MTc5NjM0NjAwMDAwMHw2MmEwODNmYmIyOGVmODc1MzMxNDNkNDYxMjIyNWI5N3xlMTk5OTU1YWUxOTkyNzFm",
+                "events":[
+                    {
+                        "caEventId":"960ee26adcd1a7dd599543683a9346e4",
+                        "eventVersion":2,
+                        "underlying":"AAPL",
+                        "bbGlobalId":"BBG000B9XRY4",
+                        "exchange":"XNAS",
+                        "actionType":"CASH_DIVIDEND",
+                        "caClass":"DIVIDEND",
+                        "dividendSize":"SMALL",
+                        "cashDividend":"USD 0.27 / share",
+                        "status":"SCHEDULED",
+                        "plannedCutoverAt":"2026-11-12T01:00:00Z",
+                        "instruments":[
+                            {"instId":"AAPL-USD_UM_XPERP-310613","state":"live"},
+                            {"instId":"AAPL-USDT-SWAP","state":"live"}
+                        ]
+                    },
+                    {
+                        "caEventId":"67e7086bbe9f444cbbdc0d2f72b58976",
+                        "eventVersion":1,
+                        "underlying":"TESTA",
+                        "bbGlobalId":"BBGANTXTESTA",
+                        "exchange":"XNYS",
+                        "actionType":"REVERSE_SPLIT",
+                        "caClass":"SPLIT",
+                        "ratioFrom":"8",
+                        "ratioTo":"1",
+                        "status":"SCHEDULED",
+                        "plannedCutoverAt":"2026-12-03T08:45:00Z",
+                        "instruments":[
+                            {"instId":"TESTA-USDT-SWAP","state":"live"}
+                        ]
+                    },
+                    {
+                        "caEventId":"empty-cash-div-edge",
+                        "eventVersion":1,
+                        "underlying":"NVDA",
+                        "actionType":"STOCK_SPLIT",
+                        "caClass":"SPLIT",
+                        "cashDividend":"",
+                        "ratioFrom":"1",
+                        "ratioTo":"10",
+                        "status":"COMPLETED",
+                        "instruments":[]
+                    }
+                ]
+            }
+        ],
+        "msg":""
+    }"#;
+    let mock = MockTransport::new(body);
+    let client = OkxClient::with_transport(mock.clone()).build();
+    let request = super::CorporateActionsRequest::new()
+        .ticker("AAPL")
+        .limit("5");
+
+    let res = client
+        .public_data()
+        .get_corporate_actions(&request)
+        .await
+        .unwrap();
+    assert_eq!(res.data_status, "SUCCESS");
+    assert_eq!(res.data_as_of, "2026-12-03T08:08:59.002Z");
+    assert_eq!(
+        res.next_after.as_deref(),
+        Some(
+            "djF8MTc5NjM0NjAwMDAwMHw2MmEwODNmYmIyOGVmODc1MzMxNDNkNDYxMjIyNWI5N3xlMTk5OTU1YWUxOTkyNzFm"
+        )
+    );
+    assert_eq!(res.events.len(), 3);
+
+    let div_event = &res.events[0];
+    assert_eq!(div_event.ca_event_id, "960ee26adcd1a7dd599543683a9346e4");
+    assert_eq!(div_event.underlying, "AAPL");
+    let cash_div = div_event.cash_dividend.as_ref().expect("cashDividend");
+    assert_eq!(cash_div.cash_dividend, "USD 0.27 / share");
+    assert!(cash_div.gross.is_empty());
+    assert_eq!(div_event.planned_cutover_at, "2026-11-12T01:00:00Z");
+    assert_eq!(div_event.instruments.len(), 2);
+
+    let split_event = &res.events[1];
+    assert_eq!(split_event.ca_event_id, "67e7086bbe9f444cbbdc0d2f72b58976");
+    assert_eq!(split_event.action_type, "REVERSE_SPLIT");
+    assert!(split_event.cash_dividend.is_none());
+    assert_eq!(split_event.ratio_from.as_str(), "8");
+    assert_eq!(split_event.ratio_to.as_str(), "1");
+
+    assert!(res.events[2].cash_dividend.is_none());
+
+    let req = mock.captured();
+    assert_eq!(req.query(), Some("ticker=AAPL&limit=5"));
+    assert!(
+        req.uri
+            .ends_with("/api/v5/public/corporate-actions?ticker=AAPL&limit=5")
+    );
+    assert!(!req.is_signed());
+}
+
+#[test]
+fn corporate_actions_handles_wrapped_empty_events_and_single_item_docs_array() {
+    let wrapped_empty: super::CorporateActions = serde_json::from_str(
+        r#"[{"dataStatus":"SUCCESS","dataAsOf":"2026-12-03T08:09:18.773Z","nextAfter":null,"events":[]}]"#,
+    )
+    .unwrap();
+    assert_eq!(wrapped_empty.data_status, "SUCCESS");
+    assert_eq!(wrapped_empty.data_as_of, "2026-12-03T08:09:18.773Z");
+    assert!(wrapped_empty.next_after.is_none());
+    assert!(wrapped_empty.events.is_empty());
+
+    let wrapped_empty_str: super::CorporateActions = serde_json::from_str(
+        r#"[{"dataStatus":"SUCCESS","dataAsOf":"2026-12-03T08:09:18.773Z","nextAfter":"","events":""}]"#,
+    )
+    .unwrap();
+    assert_eq!(wrapped_empty_str.data_status, "SUCCESS");
+    assert!(wrapped_empty_str.next_after.is_none());
+    assert!(wrapped_empty_str.events.is_empty());
+
+    let single_docs_item: super::CorporateActions = serde_json::from_str(
+        r#"[{"caEventId":"CA20261112AAPL001","eventVersion":1,"underlying":"AAPL","actionType":"CASH_DIVIDEND","cashDividend":"USD 0.27 / share","instruments":[]}]"#,
+    )
+    .unwrap();
+    assert!(single_docs_item.data_status.is_empty());
+    assert!(single_docs_item.next_after.is_none());
+    assert_eq!(single_docs_item.events.len(), 1);
+    assert_eq!(single_docs_item.events[0].ca_event_id, "CA20261112AAPL001");
+    assert_eq!(
+        single_docs_item.events[0]
+            .cash_dividend
+            .as_ref()
+            .expect("cashDividend")
+            .cash_dividend,
+        "USD 0.27 / share"
+    );
+
+    let malformed_wrapped: Result<super::CorporateActions, _> =
+        serde_json::from_str(r#"[{"dataStatus":"SUCCESS","events":[{"eventVersion":"bad"}]}]"#);
+    assert!(malformed_wrapped.is_err());
 }

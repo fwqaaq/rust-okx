@@ -65,7 +65,7 @@ pub use grid::{
 };
 pub use market::{
     AllTradeUpdate, BookLevel, CallAuctionDetailsUpdate, CandleUpdate, OptionTradeUpdate,
-    OrderBookUpdate, TickerUpdate, TradeUpdate,
+    OrderBookUpdate, RpiBookLevel, RpiOrderBookUpdate, TickerUpdate, TradeUpdate,
 };
 pub use public_data::{
     AdlWarningUpdate, EconomicCalendarUpdate, EstimatedPriceUpdate, EventContractMarketUpdate,

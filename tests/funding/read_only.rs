@@ -112,6 +112,15 @@ async fn funding_address_and_history_endpoints_parse() {
             .iter()
             .all(|row| !row.exchange_name.is_empty() && !row.exchange_id.is_empty())
     );
+
+    // API: GET /api/v5/asset/travel-rule/get-locked
+    // STATUS: LIVE — authenticated, read-only.
+    let locked_deposits = client
+        .funding()
+        .get_locked_travel_rule_deposits()
+        .await
+        .expect("asset/travel-rule/get-locked");
+    assert!(locked_deposits.iter().all(|row| !row.dep_id.is_empty()));
 }
 
 #[tokio::test]

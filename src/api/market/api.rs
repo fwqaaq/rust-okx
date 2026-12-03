@@ -74,6 +74,24 @@ impl<'a, T: Transport> Market<'a, T> {
         self.client.get(BOOKS, request, false).await
     }
 
+    /// Retrieve the consolidated Retail Price Improvement (RPI) order book for an instrument.
+    ///
+    /// `GET /api/v5/market/books-rpi`. `sz` is the number of levels per side
+    /// (OKX default 1, max 400). Public. Non-tradeable or hidden RPI orders
+    /// (such as crossing bid/ask RPI orders inside the organic spread) are
+    /// filtered out, so `total_qty == non_rpi_qty` on levels without tradeable
+    /// RPI depth.
+    ///
+    /// # Errors
+    ///
+    /// See [`get_ticker`](Self::get_ticker).
+    pub async fn get_rpi_orderbook(
+        &self,
+        request: &RpiOrderBookRequest<'_>,
+    ) -> Result<Vec<RpiOrderBook>, Error> {
+        self.client.get(BOOKS_RPI, request, false).await
+    }
+
     /// Retrieve the full order book for an instrument.
     ///
     /// `GET /api/v5/market/books-full`. Public. The endpoint returns up to

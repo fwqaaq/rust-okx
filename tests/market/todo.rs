@@ -12,6 +12,7 @@ fn remaining_market_endpoints_todo() {
     // API: GET /api/v5/market/exchange-rate
     // API: GET /api/v5/market/block-ticker
     // API: GET /api/v5/market/books
+    // API: GET /api/v5/market/books-rpi
     // STATUS: TODO — add stable instrument/index fixtures and field-level assertions.
     todo!("promote each endpoint to a live test after defining a stable fixture");
 }

@@ -142,3 +142,89 @@ async fn get_risk_state_signs_and_parses() {
     assert_eq!(req.query(), None);
     assert!(req.is_signed());
 }
+
+#[tokio::test]
+async fn get_liquidity_booster_budget_parses_official_example() {
+    let body = r#"{"code":"0","msg":"","data":[
+        {"programId":"x_perps_spot","programName":"X-Perps & Spot Booster","month":"2026-12","ccy":"USDT","budgetTotal":"500000","budgetRemaining":"300000","uTime":"1796054400000"},
+        {"programId":"tradfi","programName":"TradFi Booster","month":"2026-12","ccy":"USDT","budgetTotal":"500000","budgetRemaining":"450000","uTime":"1796054400000"}
+    ]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+
+    let budgets = client
+        .account()
+        .get_liquidity_booster_budget()
+        .await
+        .unwrap();
+    assert_eq!(budgets.len(), 2);
+    assert_eq!(budgets[0].program_id, "x_perps_spot");
+    assert_eq!(budgets[0].program_name, "X-Perps & Spot Booster");
+    assert_eq!(budgets[0].month, "2026-12");
+    assert_eq!(budgets[0].ccy, "USDT");
+    assert_eq!(budgets[0].budget_total.as_str(), "500000");
+    assert_eq!(budgets[0].budget_remaining.as_str(), "300000");
+    assert_eq!(budgets[0].u_time.as_str(), "1796054400000");
+    assert_eq!(budgets[1].program_id, "tradfi");
+    assert_eq!(budgets[1].program_name, "TradFi Booster");
+    assert_eq!(budgets[1].budget_remaining.as_str(), "450000");
+
+    let req = mock.captured();
+    assert_eq!(req.method, http::Method::GET);
+    assert!(
+        req.uri
+            .ends_with("/api/v5/account/liquidity-booster-budget")
+    );
+    assert_eq!(req.query(), None);
+    assert!(req.is_signed());
+}
+
+#[tokio::test]
+async fn get_liquidity_booster_budget_handles_empty_data() {
+    let body = r#"{"code":"0","msg":"","data":[]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+
+    let budgets = client
+        .account()
+        .get_liquidity_booster_budget()
+        .await
+        .unwrap();
+    assert!(budgets.is_empty());
+
+    let req = mock.captured();
+    assert_eq!(req.method, http::Method::GET);
+    assert!(
+        req.uri
+            .ends_with("/api/v5/account/liquidity-booster-budget")
+    );
+    assert_eq!(req.query(), None);
+    assert!(req.is_signed());
+}
+
+#[tokio::test]
+async fn get_liquidity_booster_budget_surfaces_sub_account_error() {
+    let body = r#"{"code":"50030","msg":"Sub-account API keys are not supported","data":[]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+
+    let err = client
+        .account()
+        .get_liquidity_booster_budget()
+        .await
+        .unwrap_err();
+    match err {
+        crate::error::Error::Rest(crate::error::RestError::Okx { endpoint, code, .. }) => {
+            assert_eq!(endpoint, "/api/v5/account/liquidity-booster-budget");
+            assert_eq!(code, "50030");
+        }
+        other => panic!("expected RestError::Okx, got {other:?}"),
+    }
+
+    let req = mock.captured();
+    assert!(
+        req.uri
+            .ends_with("/api/v5/account/liquidity-booster-budget")
+    );
+    assert!(req.is_signed());
+}

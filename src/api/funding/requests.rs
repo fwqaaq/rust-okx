@@ -719,3 +719,148 @@ impl<'a> DepositWithdrawStatusRequest<'a> {
         self
     }
 }
+
+/// Originator questionnaire for [`Funding::unlock_travel_rule_deposit`](crate::api::funding::Funding::unlock_travel_rule_deposit).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TravelRuleQuestionnaire<'a> {
+    person_type: Cow<'a, str>,
+    wallet_type: Cow<'a, str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exch_id: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exch_name: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orig_first_name: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orig_last_name: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orig_company_name: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orig_country: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orig_geo_address: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orig_dob: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orig_pob: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    orig_nationality: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    brazil_classification_code: Option<Cow<'a, str>>,
+}
+
+impl<'a> TravelRuleQuestionnaire<'a> {
+    /// Create a Travel Rule originator questionnaire.
+    ///
+    /// - `person_type`: `"1"` (self, depositor is the account holder) or `"2"` (third party).
+    /// - `wallet_type`: `"exchange"` or `"private"`.
+    pub fn new(person_type: impl Into<Cow<'a, str>>, wallet_type: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            person_type: person_type.into(),
+            wallet_type: wallet_type.into(),
+            exch_id: None,
+            exch_name: None,
+            orig_first_name: None,
+            orig_last_name: None,
+            orig_company_name: None,
+            orig_country: None,
+            orig_geo_address: None,
+            orig_dob: None,
+            orig_pob: None,
+            orig_nationality: None,
+            brazil_classification_code: None,
+        }
+    }
+
+    /// Set the source exchange ID from [`Funding::get_exchange_list`](crate::api::funding::Funding::get_exchange_list)
+    /// (use `"0"` if unlisted; required when `walletType = "exchange"`).
+    pub fn exch_id(mut self, exch_id: impl Into<Cow<'a, str>>) -> Self {
+        self.exch_id = Some(exch_id.into());
+        self
+    }
+
+    /// Set the source exchange name (required when `exchId = "0"`).
+    pub fn exch_name(mut self, exch_name: impl Into<Cow<'a, str>>) -> Self {
+        self.exch_name = Some(exch_name.into());
+        self
+    }
+
+    /// Set the originator's first name (required for a natural person if `origCompanyName` is absent).
+    pub fn orig_first_name(mut self, orig_first_name: impl Into<Cow<'a, str>>) -> Self {
+        self.orig_first_name = Some(orig_first_name.into());
+        self
+    }
+
+    /// Set the originator's last name (required for a natural person if `origCompanyName` is absent).
+    pub fn orig_last_name(mut self, orig_last_name: impl Into<Cow<'a, str>>) -> Self {
+        self.orig_last_name = Some(orig_last_name.into());
+        self
+    }
+
+    /// Set the originator's company name (required for a legal entity if natural-person names are absent).
+    pub fn orig_company_name(mut self, orig_company_name: impl Into<Cow<'a, str>>) -> Self {
+        self.orig_company_name = Some(orig_company_name.into());
+        self
+    }
+
+    /// Set the originator's country of residence or registration (ISO 3166-1 alpha-2, e.g. `"SG"`).
+    pub fn orig_country(mut self, orig_country: impl Into<Cow<'a, str>>) -> Self {
+        self.orig_country = Some(orig_country.into());
+        self
+    }
+
+    /// Set the originator's single-line full address.
+    pub fn orig_geo_address(mut self, orig_geo_address: impl Into<Cow<'a, str>>) -> Self {
+        self.orig_geo_address = Some(orig_geo_address.into());
+        self
+    }
+
+    /// Set the originator's date of birth or incorporation (`YYYY-MM-DD`).
+    pub fn orig_dob(mut self, orig_dob: impl Into<Cow<'a, str>>) -> Self {
+        self.orig_dob = Some(orig_dob.into());
+        self
+    }
+
+    /// Set the originator's place of birth or registration country (ISO 3166-1 alpha-2, e.g. `"SG"`).
+    pub fn orig_pob(mut self, orig_pob: impl Into<Cow<'a, str>>) -> Self {
+        self.orig_pob = Some(orig_pob.into());
+        self
+    }
+
+    /// Set the originator's nationality (ISO 3166-1 alpha-2, e.g. `"SG"`; required for natural persons).
+    pub fn orig_nationality(mut self, orig_nationality: impl Into<Cow<'a, str>>) -> Self {
+        self.orig_nationality = Some(orig_nationality.into());
+        self
+    }
+
+    /// Set the Brazil Travel Rule transfer purpose code (Annex I below USD 50,000; Annex II otherwise).
+    pub fn brazil_classification_code(
+        mut self,
+        brazil_classification_code: impl Into<Cow<'a, str>>,
+    ) -> Self {
+        self.brazil_classification_code = Some(brazil_classification_code.into());
+        self
+    }
+}
+
+/// Request body for [`Funding::unlock_travel_rule_deposit`](crate::api::funding::Funding::unlock_travel_rule_deposit).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnlockTravelRuleDepositRequest<'a> {
+    dep_id: Cow<'a, str>,
+    questionnaire: TravelRuleQuestionnaire<'a>,
+}
+
+impl<'a> UnlockTravelRuleDepositRequest<'a> {
+    /// Create a Travel Rule deposit-unlock request.
+    pub fn new(
+        dep_id: impl Into<Cow<'a, str>>,
+        questionnaire: TravelRuleQuestionnaire<'a>,
+    ) -> Self {
+        Self {
+            dep_id: dep_id.into(),
+            questionnaire,
+        }
+    }
+}

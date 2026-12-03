@@ -127,6 +127,9 @@ pub struct AdjustLeverageInfo {
     #[serde(default)]
     pub est_liq_px: NumberString,
     /// Estimated maximum amount / contract quantity.
+    ///
+    /// For `SWAP`/`FUTURES` in `long`/`short` position mode, the position tier
+    /// limit is calculated for the direction specified by `posSide` (`2026-11-11`).
     #[serde(default)]
     pub est_max_amt: NumberString,
     /// Estimated margin needed by the position.
@@ -157,9 +160,15 @@ pub struct MaxOrderSize {
     /// Instrument ID.
     pub inst_id: String,
     /// Maximum buy size.
+    ///
+    /// In `long`/`short` position mode for `FUTURES`/`SWAP`, the position tier
+    /// limit uses the long-side remaining capacity (`2026-11-11`).
     #[serde(default)]
     pub max_buy: NumberString,
     /// Maximum sell size.
+    ///
+    /// In `long`/`short` position mode for `FUTURES`/`SWAP`, the position tier
+    /// limit uses the short-side remaining capacity (`2026-11-11`).
     #[serde(default)]
     pub max_sell: NumberString,
 }
@@ -172,9 +181,15 @@ pub struct MaxAvailableSize {
     /// Instrument ID.
     pub inst_id: String,
     /// Available buy size.
+    ///
+    /// In `long`/`short` position mode for `FUTURES`/`SWAP`, the position tier
+    /// limit uses the long-side remaining capacity (`2026-11-11`).
     #[serde(default)]
     pub avail_buy: NumberString,
     /// Available sell size.
+    ///
+    /// In `long`/`short` position mode for `FUTURES`/`SWAP`, the position tier
+    /// limit uses the short-side remaining capacity (`2026-11-11`).
     #[serde(default)]
     pub avail_sell: NumberString,
 }
@@ -236,8 +251,12 @@ pub struct FeeGroup {
     #[serde(default)]
     pub group_id: String,
     /// ELP maker effective fee rate.
+    #[deprecated(note = "OKX retired ELP in favor of RPI; prefer `rpi_maker`.")]
     #[serde(default)]
     pub elp_maker: NumberString,
+    /// RPI maker effective fee rate.
+    #[serde(default)]
+    pub rpi_maker: NumberString,
 }
 
 /// Maximum withdrawal amount for a currency.
@@ -300,6 +319,10 @@ pub struct AccountInstrument {
     /// Settlement currency.
     #[serde(default)]
     pub settle_ccy: String,
+    /// Retail Price Improvement (RPI) maker access permission:
+    /// `0` (disabled), `1` (enabled, no maker permission), or `2` (enabled, authorized).
+    #[serde(default)]
+    pub rpi: String,
 }
 
 /// Result of updating collateral assets.
@@ -369,4 +392,41 @@ pub struct ActivateOptionResult {
     /// Activation time (Unix milliseconds).
     #[serde(default)]
     pub ts: NumberString,
+}
+
+/// Result element returned by `POST /api/v5/account/activate-feature`.
+///
+/// OKX documents no fields inside `data` and its official success example
+/// returns an empty array (`"data": []`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ActivateFeatureResult {}
+
+/// Current-month budget entry returned by `GET /api/v5/account/liquidity-booster-budget`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct LiquidityBoosterBudget {
+    /// Program ID (for example `x_perps_spot` or `tradfi`).
+    #[serde(default)]
+    pub program_id: String,
+    /// Program display name; use [`Self::program_id`] to identify the program.
+    #[serde(default)]
+    pub program_name: String,
+    /// Month the budget applies to in `YYYY-MM` format (UTC+8).
+    #[serde(default)]
+    pub month: String,
+    /// Budget currency, e.g. `USDT`.
+    #[serde(default)]
+    pub ccy: String,
+    /// Total budget of the program for the month.
+    #[serde(default)]
+    pub budget_total: NumberString,
+    /// Remaining budget of the program for the month, shared across enrolled accounts.
+    #[serde(default)]
+    pub budget_remaining: NumberString,
+    /// Last budget calculation time (Unix milliseconds).
+    #[serde(default)]
+    pub u_time: NumberString,
 }

@@ -2,10 +2,11 @@ use crate::model::{InstType, PositionSide, TradeMode};
 use crate::test_util::MockTransport;
 
 use super::super::{
-    AccountInstrumentsRequest, AdjustLeverageInfoRequest, AdjustMarginRequest, BalanceRequest,
-    FeeRatesRequest, GetCollateralAssetsRequest, LeverageRequest, MaxAvailableSizeRequest,
-    MaxOrderSizeRequest, SetAccountLevelRequest, SetCollateralAssetsRequest, SetGreeksRequest,
-    SetIsolatedModeRequest, SetLeverageRequest, SetPositionModeRequest,
+    AccountInstrumentsRequest, ActivateFeatureRequest, AdjustLeverageInfoRequest,
+    AdjustMarginRequest, BalanceRequest, FeeRatesRequest, GetCollateralAssetsRequest,
+    LeverageRequest, MaxAvailableSizeRequest, MaxOrderSizeRequest, SetAccountLevelRequest,
+    SetCollateralAssetsRequest, SetGreeksRequest, SetIsolatedModeRequest, SetLeverageRequest,
+    SetPositionModeRequest,
 };
 use super::signed_client;
 
@@ -213,6 +214,7 @@ async fn get_max_avail_size_uses_builder_query() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn get_fee_rates_uses_builder_query() {
     let body = r#"{"code":"0","msg":"","data":[{
         "category":"1","delivery":"","exercise":"",
@@ -231,6 +233,30 @@ async fn get_fee_rates_uses_builder_query() {
     assert_eq!(result[0].fee_group[0].group_id, "1");
     assert_eq!(result[0].fee_group[0].elp_maker.as_str(), "-0.0008");
     assert_eq!(result[0].taker.as_str(), "-0.001");
+
+    let req = mock.captured();
+    assert_eq!(req.query(), Some("instType=SPOT&instId=BTC-USDT"));
+    assert!(req.is_signed());
+}
+
+#[tokio::test]
+#[allow(deprecated)]
+async fn get_fee_rates_parses_both_elp_and_rpi_maker() {
+    let body = r#"{"code":"0","msg":"","data":[{
+        "category":"1","delivery":"","exercise":"",
+        "feeGroup":[{"elpMaker":"-0.0008","rpiMaker":"-0.0005","groupId":"1","maker":"-0.0008","taker":"-0.001"}],
+        "fiat":[{"ccy":"USD","maker":"0.001","taker":"0.002"}],
+        "instType":"SPOT","level":"Lv1","maker":"-0.0008","makerU":"","makerUSDC":"",
+        "ruleType":"normal","settle":"","taker":"-0.001","takerU":"","takerUSDC":"",
+        "ts":"1763979985847"}]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+    let request = FeeRatesRequest::new(InstType::Spot).inst_id("BTC-USDT");
+
+    let result = client.account().get_fee_rates(&request).await.unwrap();
+    assert_eq!(result[0].fee_group[0].group_id, "1");
+    assert_eq!(result[0].fee_group[0].elp_maker.as_str(), "-0.0008");
+    assert_eq!(result[0].fee_group[0].rpi_maker.as_str(), "-0.0005");
 
     let req = mock.captured();
     assert_eq!(req.query(), Some("instType=SPOT&instId=BTC-USDT"));
@@ -339,9 +365,36 @@ async fn get_account_instruments_uses_builder_query() {
         .await
         .unwrap();
     assert_eq!(result[0].settle_ccy, "USDT");
+    assert_eq!(result[0].rpi, "");
 
     let req = mock.captured();
     assert_eq!(req.query(), Some("instType=SWAP&instId=BTC-USDT-SWAP"));
+    assert!(req.is_signed());
+}
+
+#[tokio::test]
+async fn get_account_instruments_parses_rpi_field() {
+    let body = r#"{"code":"0","msg":"","data":[
+        {"instType":"SPOT","instId":"BTC-USDT","baseCcy":"BTC","quoteCcy":"USDT","rpi":"0"},
+        {"instType":"SWAP","instId":"BTC-USDT-SWAP","uly":"BTC-USD","instFamily":"BTC-USD","settleCcy":"USDT","rpi":"1"},
+        {"instType":"SWAP","instId":"ETH-USDT-SWAP","uly":"ETH-USD","instFamily":"ETH-USD","settleCcy":"USDT","rpi":"2"}
+    ]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+    let request = AccountInstrumentsRequest::new(InstType::Swap);
+
+    let result = client
+        .account()
+        .get_account_instruments(&request)
+        .await
+        .unwrap();
+    assert_eq!(result.len(), 3);
+    assert_eq!(result[0].rpi, "0");
+    assert_eq!(result[1].rpi, "1");
+    assert_eq!(result[2].rpi, "2");
+
+    let req = mock.captured();
+    assert_eq!(req.query(), Some("instType=SWAP"));
     assert!(req.is_signed());
 }
 
@@ -423,5 +476,56 @@ async fn activate_option_posts_empty_body() {
     assert!(req.uri.ends_with("/api/v5/account/activate-option"));
     let sent: serde_json::Value = serde_json::from_str(req.body_str()).unwrap();
     assert_eq!(sent, serde_json::json!({}));
+    assert!(req.is_signed());
+}
+
+#[tokio::test]
+async fn activate_feature_posts_feature_body_and_parses_empty_data() {
+    let body = r#"{"code":"0","msg":"","data":[]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+
+    let result = client
+        .account()
+        .activate_feature(&ActivateFeatureRequest::new("1"))
+        .await
+        .unwrap();
+    assert!(result.is_empty());
+
+    let req = mock.captured();
+    assert_eq!(req.method, http::Method::POST);
+    assert!(req.uri.ends_with("/api/v5/account/activate-feature"));
+    let sent: serde_json::Value = serde_json::from_str(req.body_str()).unwrap();
+    assert_eq!(sent, serde_json::json!({"feature": "1"}));
+    assert!(req.is_signed());
+}
+
+#[tokio::test]
+async fn activate_feature_passes_through_okx_error_code() {
+    let body = r#"{"code":"51773","msg":"Feature not supported for this account","data":[]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+
+    let err = client
+        .account()
+        .activate_feature(&ActivateFeatureRequest::new("1"))
+        .await
+        .unwrap_err();
+    match err {
+        crate::Error::Rest(crate::RestError::Okx {
+            endpoint,
+            code,
+            message,
+        }) => {
+            assert_eq!(endpoint, "/api/v5/account/activate-feature");
+            assert_eq!(code, "51773");
+            assert_eq!(message, "Feature not supported for this account");
+        }
+        other => panic!("unexpected error: {other:?}"),
+    }
+
+    let req = mock.captured();
+    assert_eq!(req.method, http::Method::POST);
+    assert!(req.uri.ends_with("/api/v5/account/activate-feature"));
     assert!(req.is_signed());
 }

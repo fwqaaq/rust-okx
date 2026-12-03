@@ -8,7 +8,9 @@
 >
 > Completion rule: an endpoint is checked only when the repository exposes a callable Rust method that sends that exact HTTP method and path. A constant, model, test stub, or WebSocket operation alone does not count.
 >
-> Progress: **383/383 (100.0%)**
+> Progress (2026-06-17 baseline): **383/383 (100.0%)**
+>
+> Post-2026-06-17 catch-up (`TASK-008`, synced with OKX docs up to 2026-12-01): **+20 REST endpoints** implemented (**403** total REST endpoints) plus **+2 WebSocket RPI channels** (`books-rpi`, `bbo-rpi-tbt`). See [Post-2026-06-17 Catch-up & `api_coverage` Alignment](#post-2026-06-17-catch-up--api_coverage-alignment) below.
 
 ## Account
 
@@ -547,3 +549,55 @@
 - [x] GET /api/v5/support/announcement-types
 
 <!-- Announcement: 2/2 implemented -->
+
+## Post-2026-06-17 Catch-up & `api_coverage` Alignment
+
+The sections above preserve the `2026-06-17` audit baseline (383/383). The items below record post-`2026-06-17` OKX additions/retirements implemented in `TASK-008` and explain how `TODO.md` relates to `tests/api_coverage.rs`.
+
+### Additional REST endpoints implemented (+20, total 403)
+
+- **Account (+3)**
+  - [x] POST /api/v5/account/activate-feature (`2026-09-30`, call only when order placement returns `54109`; `51773` unsupported)
+  - [x] GET /api/v5/account/auto-earn-info (`2026-11-24`)
+  - [x] GET /api/v5/account/liquidity-booster-budget (`2026-11-26`)
+- **Copy Trading (+1)**
+  - [x] POST /api/v5/copytrade/create-sgl-link (`2026-05-14` Signal Clone; uses `/api/v5/copytrade/*` prefix)
+- **Funding Account (+2)**
+  - [x] GET /api/v5/asset/travel-rule/get-locked (`2026-11-19`)
+  - [x] POST /api/v5/asset/travel-rule/unlock (`2026-11-19`)
+- **GLP / GLP-C (+11, `src/api/glp/`)**
+  - [x] GET /api/v5/users/glp/todayperformance (`2026-07-23`, OKX Deprecated)
+  - [x] GET /api/v5/users/glp/historicalperformance (`2026-07-23`, OKX Deprecated)
+  - [x] GET /api/v5/users/glp/v2/overview (`2026-09-29`)
+  - [x] GET /api/v5/users/glp/v2/details (`2026-09-29`)
+  - [x] GET /api/v5/users/glp/v2/history/performance (`2026-09-29`)
+  - [x] GET /api/v5/users/glp-c/instruments (`2026-11-26`, Beta)
+  - [x] POST /api/v5/users/glp-c/enroll-instruments (`2026-11-26`, Beta)
+  - [x] GET /api/v5/users/glp-c/enroll/stats (`2026-11-26`, Beta)
+  - [x] GET /api/v5/users/glp-c/quote-assessment/minute (`2026-11-26`, Beta)
+  - [x] GET /api/v5/users/glp-c/quote-assessment/hour/instrument (`2026-11-26`, Beta)
+  - [x] GET /api/v5/users/glp-c/quote-assessment/hour/summary (`2026-11-26`, Beta)
+- **Market Data (+1)**
+  - [x] GET /api/v5/market/books-rpi (`2026-07-28` / `2026-11-05`, supersedes retired `books-elp`)
+- **Public Data (+2)**
+  - [x] GET /api/v5/public/delta-hedge-currencies (`2026-08-26`)
+  - [x] GET /api/v5/public/corporate-actions (`2026-11-12`)
+
+### Non-endpoint protocol & model changes
+
+- **WebSocket `:8443` removed**: WS URLs default to port `443` (`wss://{host}/ws/v5/{group}`).
+- **WebSocket RPI channels (+2)**: `books-rpi` and `bbo-rpi-tbt` (`RpiBookLevel` / `RpiOrderBookUpdate`).
+- **ELP → RPI migration (`2026-11-05`)**: `OrderType::Elp` replaced by `OrderType::Rpi`; `PlaceOrderRequest`/`AmendOrderRequest` add `rpiTakerAccess`/`rpiPxRound`; `FeeGroup::elp_maker` deprecated in favor of `rpi_maker`; `Instrument` adds `rpi_min_level`/`rpi_min_px_band`.
+- **Crypto-USD → Crypto-USDC migration (`2026-09-30`)**: `Instrument::trade_quote_ccy_list` and `PlaceOrderRequest::trade_quote_ccy`.
+- **Security Fund rework (`2026-12-01`)**: `GET /api/v5/public/insurance-fund` (`InsuranceFund` / `InsuranceFundDetail`) restructured to `{total, instFamily, instType, details[...]}` (30-day window).
+- **Affiliate field completion (`2026-08-03`)**: `InviteeListRequest` adds `uid`, `join_time_begin`, `join_time_end`; `InviteeDetailRequest` / `InviteeDetail` add `period_type` / `vol_period`.
+- **SBE binary WebSocket roadmap (`trade-sbe` / `private-sbe`)**: Deferred to a separate milestone (XML schema codegen, binary frame codecs, HTTP Upgrade auth, and the 500 connections / 5 min / IP rate limit). REST and JSON WebSocket are unaffected.
+
+### `TODO.md` vs `tests/api_coverage.rs` scope alignment
+
+- **`TODO.md`** tracks callable REST method implementation across the full SDK (383 baseline + 20 post-`2026-06-17` = **403 implemented REST endpoints**).
+- **`tests/api_coverage.rs`** is an integration-test coverage audit over a narrower **14-module subset** (`ENDPOINT_SOURCES`: `account`, `affiliate`, `copy_trading`, `finance`, `fiat`, `funding`, `glp`, `market`, `public_data`, `status`, `support`, `trade`, `trading_data`, `convert`; excluding `sub_account`, `rfq`, `spread`, `trading_bot`). Its `IMPLEMENTED_ENDPOINTS` registry currently holds **231** entries, which includes all 20 post-`2026-06-17` endpoints above.
+- **Pre-existing `tests/api_coverage.rs` failures** (present before `TASK-008`, intentionally left untouched):
+  1. `endpoint_path_registry_matches_current_source` reports 59 older endpoint paths present in `account`, `asset`, `fiat`, `finance`, `market`, `public`, and `rubik` `endpoints.rs` that are not registered in `IMPLEMENTED_ENDPOINTS`.
+  2. `every_rest_endpoint_has_live_demo_or_todo_status` and `todo_statuses_explain_why_the_case_is_not_live` panic at `tests/trading_data.rs:20` because `// STATUS: implemented — ...` is not one of `LIVE`, `DEMO`, or `TODO`.
+- **Per-file `TODO` annotations**: Implemented endpoints that lack live integration-test fixtures (for example `GET /api/v5/market/books-rpi` in `tests/market/todo.rs`, `tests/glp_todo.rs`, `tests/affiliate_todo.rs`, `tests/copy_trading_todo.rs`, `tests/account/todo.rs`) remain marked `// STATUS: TODO — ...` in `tests/` to track missing live assertions, not missing Rust methods.

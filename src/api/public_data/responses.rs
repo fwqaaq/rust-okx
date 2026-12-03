@@ -10,6 +10,10 @@ pub use edge::*;
 ///
 /// Only commonly used fields are modeled; the struct is `#[non_exhaustive]` and
 /// unknown JSON fields are ignored, so OKX additions are non-breaking.
+///
+/// Legacy Crypto-USD spot pairs have migrated to Crypto-USDC (`2026-09-30`);
+/// inspect [`trade_quote_ccy_list`](Self::trade_quote_ccy_list) for supported
+/// trading quote currencies.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
@@ -45,6 +49,21 @@ pub struct Instrument {
     /// Instrument lifecycle state, e.g. `live`, `suspend`.
     #[serde(default)]
     pub state: String,
+    /// Minimum organic price levels required for RPI order spacing (`rpiMinLevel`).
+    ///
+    /// Spacing only references the first visible opposite-side RPI order; hidden RPI
+    /// orders are excluded from cross/price-level checks.
+    #[serde(default)]
+    pub rpi_min_level: NumberString,
+    /// Minimum basis-points distance from the opposite-side organic best price for RPI orders (`rpiMinPxBand`).
+    #[serde(default)]
+    pub rpi_min_px_band: NumberString,
+    /// List of supported quote currencies for trading this instrument.
+    #[serde(
+        default,
+        deserialize_with = "crate::model::deserialize_vec_or_empty_string"
+    )]
+    pub trade_quote_ccy_list: Vec<String>,
 }
 
 /// OKX system time.
@@ -223,24 +242,53 @@ pub struct PositionTier {
     pub mmr: NumberString,
 }
 
-/// Insurance-fund snapshot.
+/// Security-fund (formerly insurance-fund) snapshot for an instrument family.
+///
+/// Breaking rework in `0.7.0`: OKX restructured `GET /api/v5/public/insurance-fund`
+/// on 2026-12-01 into an outer summary containing `total`, `instFamily`, `instType`,
+/// and a `details` list ([`InsuranceFundDetail`]), moving `amt`/`ccy`/`type`/`ts`
+/// into `details`, adding `balance`, and removing retired `platform_revenue` and
+/// ADL/`maxBal`/`maxBalTs`/`decRate`/`adlType` fields. OKX returns only the last 30 days of records.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct InsuranceFund {
-    /// Instrument type.
+    /// Total balance of the security fund (in USD).
+    #[serde(default)]
+    pub total: NumberString,
+    /// Instrument family, e.g. `BTC-USD`.
+    #[serde(default)]
+    pub inst_family: String,
+    /// Instrument type, e.g. `MARGIN`, `SWAP`, `FUTURES`, or `OPTION`.
     #[serde(default)]
     pub inst_type: String,
-    /// Fund type.
-    #[serde(rename = "type", default)]
-    pub fund_type: String,
-    /// Currency.
+    /// Detailed balance and adjustment records.
+    #[serde(
+        default,
+        deserialize_with = "crate::model::deserialize_vec_or_empty_string"
+    )]
+    pub details: Vec<InsuranceFundDetail>,
+}
+
+/// Detailed balance or adjustment entry returned inside [`InsuranceFund::details`].
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct InsuranceFundDetail {
+    /// Security-fund balance for this currency at the entry timestamp.
     #[serde(default)]
-    pub ccy: String,
-    /// Balance amount.
+    pub balance: NumberString,
+    /// Net balance change / adjustment amount for this entry.
     #[serde(default)]
     pub amt: NumberString,
-    /// Timestamp (Unix milliseconds).
+    /// Currency of the security fund, e.g. `USDT` or `BTC`.
+    #[serde(default)]
+    pub ccy: String,
+    /// Fund movement type: `liquidation_balance_deposit`, `bankruptcy_loss`, or `rebalance`
+    /// (OKX retired `platform_revenue` and ADL types in the 2026-12-01 security-fund rework).
+    #[serde(rename = "type", default)]
+    pub fund_type: String,
+    /// Timestamp of the record (Unix milliseconds).
     #[serde(default)]
     pub ts: NumberString,
 }

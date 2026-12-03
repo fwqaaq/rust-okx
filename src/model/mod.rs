@@ -246,8 +246,18 @@ string_enum! {
         Ioc = "ioc",
         /// Market order with immediate-or-cancel (futures/swap).
         OptimalLimitIoc = "optimal_limit_ioc",
-        /// Exclusive liquidity provider order.
-        Elp = "elp",
+        /// Retail price improvement (RPI) order (replaces retired `elp`).
+        ///
+        /// OKX enforces two server-side rules for RPI orders (this client performs
+        /// no local notional or spacing validation, matching `minSz`):
+        /// - **Spacing (2026-08-11):** spacing checks (`rpiMinLevel` /
+        ///   `rpiMinPxBand`) reference only the first visible opposite-side RPI
+        ///   order; hidden RPI orders are excluded from cross-side and price-level
+        ///   checks.
+        /// - **Minimum notional (2026-09-15):** SPOT 500 USD, FUTURES 2000 USD,
+        ///   SWAP 5000 USD; breaches are rejected with OKX error `54051` (amends
+        ///   re-check notional only when `newSz` is present).
+        Rpi = "rpi",
     }
 }
 
@@ -318,5 +328,21 @@ mod tests {
         assert_eq!(v, InstType::Unknown("FUTURE_THING".to_owned()));
         // And serializes back to the original wire value.
         assert_eq!(serde_json::to_string(&v).unwrap(), "\"FUTURE_THING\"");
+    }
+
+    #[test]
+    fn order_type_rpi_round_trips() {
+        let v: OrderType = serde_json::from_str("\"rpi\"").unwrap();
+        assert_eq!(v, OrderType::Rpi);
+        assert_eq!(v.as_str(), "rpi");
+        assert_eq!(serde_json::to_string(&v).unwrap(), "\"rpi\"");
+    }
+
+    #[test]
+    fn order_type_historical_elp_deserializes_as_unknown_and_round_trips() {
+        let v: OrderType = serde_json::from_str("\"elp\"").unwrap();
+        assert_eq!(v, OrderType::Unknown("elp".to_owned()));
+        assert_eq!(v.as_str(), "elp");
+        assert_eq!(serde_json::to_string(&v).unwrap(), "\"elp\"");
     }
 }

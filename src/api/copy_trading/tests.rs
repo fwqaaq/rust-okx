@@ -1,8 +1,8 @@
 use http::Method;
 
 use super::{
-    CopySettingsRequest, InstTypeRequest, LeadPositionsRequest, LeadTraderRanksRequest,
-    SetLeadInstrumentsRequest,
+    CopySettingsRequest, CreateSignalLinkRequest, InstTypeRequest, LeadPositionsRequest,
+    LeadTraderRanksRequest, SetLeadInstrumentsRequest,
 };
 use crate::test_util::MockTransport;
 use crate::{Credentials, OkxClient};
@@ -129,4 +129,80 @@ async fn public_config_is_unsigned() {
 
     assert_eq!(rows[0].max_copy_total_amt.as_str(), "30000");
     assert!(!mock.captured().is_signed());
+}
+
+#[tokio::test]
+async fn create_signal_link_posts_documented_body_and_parses_official_example() {
+    let body = r#"{"code":"0","data":[{"shortLink":"https://www.okx.com/ul/1xJ7nv"}],"msg":""}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+    let request = CreateSignalLinkRequest::new("3556007031710728192", "ADA-USDT-SWAP");
+
+    let rows = client
+        .copy_trading()
+        .create_signal_link(&request)
+        .await
+        .unwrap();
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].short_link, "https://www.okx.com/ul/1xJ7nv");
+    let req = mock.captured();
+    assert_eq!(req.method, Method::POST);
+    assert!(req.uri.ends_with("/api/v5/copytrade/create-sgl-link"));
+    let sent: serde_json::Value = serde_json::from_str(req.body_str()).unwrap();
+    assert_eq!(
+        sent,
+        serde_json::json!({
+            "orderId": "3556007031710728192",
+            "instId": "ADA-USDT-SWAP"
+        })
+    );
+    assert!(req.is_signed());
+}
+
+#[tokio::test]
+async fn create_signal_link_handles_empty_data() {
+    let body = r#"{"code":"0","data":[],"msg":""}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+    let request = CreateSignalLinkRequest {
+        order_id: "3556007031710728192".into(),
+        inst_id: "BTC-USDT-SWAP".into(),
+    };
+
+    let rows = client
+        .copy_trading()
+        .create_signal_link(&request)
+        .await
+        .unwrap();
+
+    assert!(rows.is_empty());
+    let req = mock.captured();
+    assert_eq!(req.method, Method::POST);
+    assert!(req.uri.ends_with("/api/v5/copytrade/create-sgl-link"));
+    assert!(req.is_signed());
+}
+
+#[tokio::test]
+async fn create_signal_link_surfaces_okx_error() {
+    let body = r#"{"code":"51000","msg":"Parameter orderId error","data":[]}"#;
+    let mock = MockTransport::new(body);
+    let client = signed_client(mock.clone());
+    let request = CreateSignalLinkRequest::new("invalid", "ADA-USDT-SWAP");
+
+    let err = client
+        .copy_trading()
+        .create_signal_link(&request)
+        .await
+        .unwrap_err();
+
+    match err {
+        crate::Error::Rest(crate::RestError::Okx { code, .. }) => {
+            assert_eq!(code, "51000");
+        }
+        other => panic!("expected RestError::Okx, got {other:?}"),
+    }
+    let req = mock.captured();
+    assert!(req.uri.ends_with("/api/v5/copytrade/create-sgl-link"));
+    assert!(req.is_signed());
 }
