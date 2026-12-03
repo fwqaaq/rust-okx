@@ -6,7 +6,6 @@ rust-version = "1.85"
 description = "Async Rust client for the OKX v5 REST API"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/fwqaaq/rust-okx"
-homepage = "https://github.com/fwqaaq/rust-okx"
 documentation = "https://docs.rs/rust-okx"
 readme = "README.md"
 keywords = ["okx", "crypto", "trading", "rest", "async"]

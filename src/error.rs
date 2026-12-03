@@ -36,7 +36,7 @@ pub enum RestError {
     #[error("transport error: {source}")]
     Transport {
         /// Finding the position of the error
-        #[from]
+        #[source]
         source: TransportError,
     },
 
@@ -94,4 +94,14 @@ pub enum RestError {
     /// was called without credentials).
     #[error("invalid configuration: {0}")]
     Configuration(String),
+}
+
+// Implement `From` manually instead of `#[from]` on `RestError::Transport::source`:
+// `thiserror` 2.0.18 generates `RestError::Transport { source: source }` in a sibling
+// `impl From`, triggering `clippy::redundant_field_names` (which item-level `#[allow]`
+// on the field/enum cannot reach), while keeping the public `source` field name intact.
+impl From<TransportError> for RestError {
+    fn from(source: TransportError) -> Self {
+        Self::Transport { source }
+    }
 }
