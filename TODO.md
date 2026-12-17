@@ -11,6 +11,8 @@
 > Progress (2026-06-17 baseline): **383/383 (100.0%)**
 >
 > Post-2026-06-17 catch-up (`TASK-008`, synced with OKX docs up to 2026-12-01): **+20 REST endpoints** implemented (**403** total REST endpoints) plus **+2 WebSocket RPI channels** (`books-rpi`, `bbo-rpi-tbt`). See [Post-2026-06-17 Catch-up & `api_coverage` Alignment](#post-2026-06-17-catch-up--api_coverage-alignment) below.
+>
+> Affiliate catch-up (synced with the OKX `2026-12-07` Affiliate API updates): **+7 REST endpoints** implemented (**410** total REST endpoints): CPS invitee relation plus the full TVB set (performance summary, tier-breakdown, invitee list/detail/relation, link list). The CPS invitee-list `keyword` parameter was removed by OKX (requests containing it are rejected) and dropped from `InviteeListRequest`; `limit` maximum raised to `1000`.
 
 ## Account
 
@@ -528,8 +530,15 @@
 - [x] GET /api/v5/affiliate/link/list
 - [x] GET /api/v5/affiliate/co-inviter/list
 - [x] GET /api/v5/affiliate/sub-affiliate/list
+- [x] GET /api/v5/affiliate/invitee/relation
+- [x] GET /api/v5/affiliate/tvb/performance/summary
+- [x] GET /api/v5/affiliate/tvb/tier-breakdown
+- [x] GET /api/v5/affiliate/tvb/invitee/list
+- [x] GET /api/v5/affiliate/tvb/invitee/detail
+- [x] GET /api/v5/affiliate/tvb/invitee/relation
+- [x] GET /api/v5/affiliate/tvb/link/list
 
-<!-- Affiliate: 6/6 implemented -->
+<!-- Affiliate: 13/13 implemented -->
 <!-- Excluded: users/partner/if-rebate is absent from the current OKX V5 Global API guide. -->
 
 ## Broker / Partner
@@ -583,6 +592,18 @@ The sections above preserve the `2026-06-17` audit baseline (383/383). The items
   - [x] GET /api/v5/public/delta-hedge-currencies (`2026-08-26`)
   - [x] GET /api/v5/public/corporate-actions (`2026-11-12`)
 
+### Affiliate `2026-12-07` catch-up (+7, total 410)
+
+- **Affiliate CPS/TVB (+7)**
+  - [x] GET /api/v5/affiliate/invitee/relation (`2026-12-07`)
+  - [x] GET /api/v5/affiliate/tvb/performance/summary
+  - [x] GET /api/v5/affiliate/tvb/tier-breakdown
+  - [x] GET /api/v5/affiliate/tvb/invitee/list
+  - [x] GET /api/v5/affiliate/tvb/invitee/detail
+  - [x] GET /api/v5/affiliate/tvb/invitee/relation (`2026-12-07`)
+  - [x] GET /api/v5/affiliate/tvb/link/list
+  - CPS invitee list: `keyword` parameter removed by OKX (requests containing it are rejected) and dropped from `InviteeListRequest` (breaking); `limit` maximum `100` -> `1000`; `affiliateCode` is now the attributed channel name (falls back to channel ID, `""` when none); unknown query parameters are rejected and `begin`/`end` must be paired on the CPS/TVB data-query endpoints.
+
 ### Non-endpoint protocol & model changes
 
 - **WebSocket `:8443` removed**: WS URLs default to port `443` (`wss://{host}/ws/v5/{group}`).
@@ -595,8 +616,8 @@ The sections above preserve the `2026-06-17` audit baseline (383/383). The items
 
 ### `TODO.md` vs `tests/api_coverage.rs` scope alignment
 
-- **`TODO.md`** tracks callable REST method implementation across the full SDK (383 baseline + 20 post-`2026-06-17` = **403 implemented REST endpoints**).
-- **`tests/api_coverage.rs`** is an integration-test coverage audit over a narrower **14-module subset** (`ENDPOINT_SOURCES`: `account`, `affiliate`, `copy_trading`, `finance`, `fiat`, `funding`, `glp`, `market`, `public_data`, `status`, `support`, `trade`, `trading_data`, `convert`; excluding `sub_account`, `rfq`, `spread`, `trading_bot`). Its `IMPLEMENTED_ENDPOINTS` registry currently holds **231** entries, which includes all 20 post-`2026-06-17` endpoints above.
+- **`TODO.md`** tracks callable REST method implementation across the full SDK (383 baseline + 20 post-`2026-06-17` + 7 Affiliate `2026-12-07` = **410 implemented REST endpoints**).
+- **`tests/api_coverage.rs`** is an integration-test coverage audit over a narrower **14-module subset** (`ENDPOINT_SOURCES`: `account`, `affiliate`, `copy_trading`, `finance`, `fiat`, `funding`, `glp`, `market`, `public_data`, `status`, `support`, `trade`, `trading_data`, `convert`; excluding `sub_account`, `rfq`, `spread`, `trading_bot`). Its `IMPLEMENTED_ENDPOINTS` registry currently holds **238** entries, which includes all 20 post-`2026-06-17` endpoints above and the 7 Affiliate `2026-12-07` endpoints.
 - **Pre-existing `tests/api_coverage.rs` failures** (present before `TASK-008`, intentionally left untouched):
   1. `endpoint_path_registry_matches_current_source` reports 59 older endpoint paths present in `account`, `asset`, `fiat`, `finance`, `market`, `public`, and `rubik` `endpoints.rs` that are not registered in `IMPLEMENTED_ENDPOINTS`.
   2. `every_rest_endpoint_has_live_demo_or_todo_status` and `todo_statuses_explain_why_the_case_is_not_live` panic at `tests/trading_data.rs:20` because `// STATUS: implemented — ...` is not one of `LIVE`, `DEMO`, or `TODO`.

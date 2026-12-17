@@ -1,6 +1,13 @@
 pub(super) const PERFORMANCE_SUMMARY: &str = "/api/v5/affiliate/performance/summary";
 pub(super) const INVITEE_DETAIL: &str = "/api/v5/affiliate/invitee/detail";
 pub(super) const INVITEE_LIST: &str = "/api/v5/affiliate/invitee/list";
+pub(super) const INVITEE_RELATION: &str = "/api/v5/affiliate/invitee/relation";
 pub(super) const LINK_LIST: &str = "/api/v5/affiliate/link/list";
 pub(super) const CO_INVITER_LIST: &str = "/api/v5/affiliate/co-inviter/list";
 pub(super) const SUB_AFFILIATE_LIST: &str = "/api/v5/affiliate/sub-affiliate/list";
+pub(super) const TVB_PERFORMANCE_SUMMARY: &str = "/api/v5/affiliate/tvb/performance/summary";
+pub(super) const TVB_TIER_BREAKDOWN: &str = "/api/v5/affiliate/tvb/tier-breakdown";
+pub(super) const TVB_INVITEE_LIST: &str = "/api/v5/affiliate/tvb/invitee/list";
+pub(super) const TVB_INVITEE_DETAIL: &str = "/api/v5/affiliate/tvb/invitee/detail";
+pub(super) const TVB_INVITEE_RELATION: &str = "/api/v5/affiliate/tvb/invitee/relation";
+pub(super) const TVB_LINK_LIST: &str = "/api/v5/affiliate/tvb/link/list";

@@ -1,20 +1,28 @@
 //! Executable audit for REST integration-test organization and API status annotations.
 //!
 //! Tracks integration-test coverage annotations (`LIVE`, `DEMO`, `TODO`) across
-//! the 14 modules listed in `ENDPOINT_SOURCES` (231 entries in
+//! the 14 modules listed in `ENDPOINT_SOURCES` (238 entries in
 //! `IMPLEMENTED_ENDPOINTS`, including all 20 post-`2026-06-17` catch-up
-//! endpoints). For the full implemented REST endpoint inventory (383 baseline +
-//! 20 post-`2026-06-17` = 403 endpoints) and pre-existing registry discrepancies,
-//! see `TODO.md`.
+//! endpoints and the 7 Affiliate endpoints from `2026-12-07`). For the full
+//! implemented REST endpoint inventory (383 baseline, 20 post-`2026-06-17`,
+//! 7 Affiliate `2026-12-07`: 410 endpoints) and pre-existing registry
+//! discrepancies, see `TODO.md`.
 use std::collections::{BTreeMap, BTreeSet};
 
 const IMPLEMENTED_ENDPOINTS: &[(&str, &str)] = &[
     ("GET", "/api/v5/affiliate/co-inviter/list"),
     ("GET", "/api/v5/affiliate/invitee/detail"),
     ("GET", "/api/v5/affiliate/invitee/list"),
+    ("GET", "/api/v5/affiliate/invitee/relation"),
     ("GET", "/api/v5/affiliate/link/list"),
     ("GET", "/api/v5/affiliate/performance/summary"),
     ("GET", "/api/v5/affiliate/sub-affiliate/list"),
+    ("GET", "/api/v5/affiliate/tvb/invitee/detail"),
+    ("GET", "/api/v5/affiliate/tvb/invitee/list"),
+    ("GET", "/api/v5/affiliate/tvb/invitee/relation"),
+    ("GET", "/api/v5/affiliate/tvb/link/list"),
+    ("GET", "/api/v5/affiliate/tvb/performance/summary"),
+    ("GET", "/api/v5/affiliate/tvb/tier-breakdown"),
     ("GET", "/api/v5/copytrading/config"),
     ("GET", "/api/v5/copytrading/copy-settings"),
     ("GET", "/api/v5/copytrading/current-lead-traders"),

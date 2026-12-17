@@ -32,7 +32,7 @@
 ---
 
 > [!TIP]
-> **Status (`0.7.0`):** `rust-okx` implements **403 REST endpoints** across **18 API modules** alongside an optional typed WebSocket client (`public`, `private`, and `business` streams). Public REST and WebSocket coverage is actively expanding; API details may still evolve prior to `1.0`.
+> **Status (`0.8.0`):** `rust-okx` implements **410 REST endpoints** across **18 API modules** alongside an optional typed WebSocket client (`public`, `private`, and `business` streams). Public REST and WebSocket coverage is actively expanding; API details may still evolve prior to `1.0`.
 
 <a id="highlights"></a>
 
@@ -52,7 +52,7 @@ Add `rust-okx` to your `Cargo.toml` (MSRV: Rust `1.85`, edition `2024`):
 
 ```toml
 [dependencies]
-rust-okx = "0.7.0"
+rust-okx = "0.8.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -60,7 +60,7 @@ Enable the optional `websocket` feature when streaming market, business, or priv
 
 ```toml
 [dependencies]
-rust-okx = { version = "0.7.0", features = ["websocket"] }
+rust-okx = { version = "0.8.0", features = ["websocket"] }
 ```
 
 ### Feature Flags
@@ -168,9 +168,9 @@ async fn main() -> Result<(), rust_okx::Error> {
 
 <a id="api-coverage"></a>
 
-## 📡 API Coverage (`0.7.0`)
+## 📡 API Coverage (`0.8.0`)
 
-All 18 API modules are exposed via accessor methods on `OkxClient`. See [`TODO.md`](TODO.md) for the complete 403-endpoint inventory and live-test checklist.
+All 18 API modules are exposed via accessor methods on `OkxClient`. See [`TODO.md`](TODO.md) for the complete 410-endpoint inventory and live-test checklist.
 
 ### REST Modules (`src/api/`)
 
@@ -189,7 +189,7 @@ All 18 API modules are exposed via accessor methods on `OkxClient`. See [`TODO.m
 | `client.trading_data()` | `trading_data` | Long/short ratios, open interest, taker volume, options & support coin data |
 | `client.rfq()` | `rfq` | Block trading counterparties, quotes, RFQs, public trades, MMP |
 | `client.spread()` | `spread` | Spread trading books, orders, trades, candles |
-| `client.affiliate()` | `affiliate` | Performance summary, invitees (`uid` / `join_time_*` / `period_type`), links, sub-affiliates |
+| `client.affiliate()` | `affiliate` | CPS + TVB performance summaries, tier breakdown, invitees (`uid` / `join_time_*` / `period_type`), invitee relation, links, sub-affiliates |
 | `client.glp()` | `glp` | GLP legacy metrics, GLP v2 (`overview`, `details`, `history/performance`), GLP-C Beta endpoints |
 | `client.fiat()` | `fiat` | Fiat deposits, withdrawals, buy/sell quotes, payment methods |
 | `client.status()` | `status` | System maintenance status (`GET /api/v5/system/status`) |
@@ -202,6 +202,13 @@ All 18 API modules are exposed via accessor methods on `OkxClient`. See [`TODO.m
 | `OkxWs::public()` | `public` | `tickers`, `books`, `books5`, `bbo-tbt`, `books-rpi`, `bbo-rpi-tbt`, `trades`, `option-trades`, `call-auction-details` |
 | `OkxWs::business()` | `business` | `candle*`, `trades-all`, `orders-algo`, `algo-advance`, `grid-orders-*`, `deposit-info`, `withdrawal-info` |
 | `OkxWs::private()` | `private` | `account`, `positions`, `orders`, `balance_and_position`, `liquidation-warning`, plus WS order ops |
+
+### New in `0.8.0` (+7 REST Endpoints)
+
+| Area | Added | Highlights |
+| :--- | :---: | :--- |
+| Affiliate CPS | +1 REST | `invitee/relation`; invitee-list `keyword` removed (breaking), `limit` max `1000` |
+| Affiliate TVB | +6 REST | `tvb/performance/summary`, `tvb/tier-breakdown`, `tvb/invitee/list`, `tvb/invitee/detail`, `tvb/invitee/relation`, `tvb/link/list` |
 
 ### New in `0.7.0` (+20 REST Endpoints, +2 WS Channels)
 
@@ -239,6 +246,16 @@ All 18 API modules are exposed via accessor methods on `OkxClient`. See [`TODO.m
 </details>
 
 <a id="migration-notes"></a>
+
+## 🔄 Migration Notes (`0.7.0` -> `0.8.0`)
+
+> [!IMPORTANT]
+> **Breaking change in `0.8.0`:** `InviteeListRequest.keyword` is removed. OKX retired the CPS invitee-list `keyword` parameter on `2026-12-07` and rejects requests containing it; use `uid` for exact UID lookup (channel-name search is not supported). `SubAffiliateListRequest.keyword` is unaffected.
+
+- **Affiliate CPS/TVB catch-up (`2026-12-07`):**
+  - Added `Affiliate::get_invitee_relation` (`GET /api/v5/affiliate/invitee/relation`) and the full TVB set: `get_tvb_performance_summary`, `get_tvb_tier_breakdown`, `get_tvb_invitees`, `get_tvb_invitee_detail`, `get_tvb_invitee_relation`, `get_tvb_links`.
+  - CPS invitee-list `limit` maximum raised from `100` to `1000` (default remains `100`); `InviteeDetail.affiliate_code` is now the attributed channel name (falls back to the channel ID, empty when none).
+  - CPS/TVB data-query endpoints reject unknown query parameters; `begin`/`end` must be supplied together and only with `periodType=custom` or `periodType` omitted.
 
 ## 🔄 Migration Notes (`0.6.5` -> `0.7.0`)
 
